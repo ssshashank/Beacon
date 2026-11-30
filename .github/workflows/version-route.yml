@@ -16,7 +16,7 @@ jobs:
     uses: ./backend.yml
 
   frontend:
-    name: Frontend CT
+    name: Frontend CI
     uses: ./frontend.yml
 
   merge-to-v2:
@@ -24,6 +24,7 @@ jobs:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     steps:
+      - run: echo "Checking out the code..."
       - name: Checkout code
         uses: actions/checkout@v4
         with:
@@ -31,6 +32,7 @@ jobs:
 
       - name: Verify Target Branch Exists
         run: |
+          echo "Verifying that target branch exists or not..."
           if ! git show-ref --verify --quite "refs/remotes/origin/_v0.2.0";then
             echo "Error: Target Branch '_v0.2.0' does not exist!"
             exit 1
@@ -40,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          echo "Creating and auto merging the PR into target branch..."
           SOURCE_BRANCH="${GITHUB_REF#refs/heads/}"
           TARGET_BRANCH="_v0.2.0"
 
