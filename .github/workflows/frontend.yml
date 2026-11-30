@@ -12,12 +12,15 @@ jobs:
     name: Bun Install & Build
     runs-on: ubuntu-latest
     steps:
+      - run: echo "Checking out repository..."
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - run: echo "Setting up bun..."
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      - run: echo "Installing clean dependencies..."
       - name: Install Dependencies
         run: |
           cd apps/web
@@ -25,10 +28,12 @@ jobs:
 
       - name: Run Tests
         run: |
+          echo "Running test..."
           cd apps/web
           bun run test -- --run --passWithNoTests
 
       - name: Build App
         run: |
+          echo "Building the app..."
           cd apps/web
           bun run build
