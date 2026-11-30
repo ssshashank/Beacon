@@ -11,7 +11,17 @@ permissions:
   pull-requests: write
 
 jobs:
-  test-and-route:
+  backend:
+    name: Backend CI
+    uses: ./backend.yml
+
+  frontend:
+    name: Frontend CT
+    uses: ./frontend.yml
+
+  merge-to-v2:
+    name: Auto-Merge to _v0.2.0
+    needs: [backend, frontend]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -19,27 +29,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Rust & Bun
-        uses: dtolnay/rust-toolchain@stable
-      - uses: oven-sh/setup-bun@v2
-
       - name: Verify Target Branch Exists
         run: |
-          if ! git show-ref --verify --quiet "refs/remotes/origin/_v0.2.0"; then
-            echo "Error: Target branch '_v0.2.0' does not exist on origin!"
+          if ! git show-ref --verify --quite "refs/remotes/origin/_v0.2.0";then
+            echo "Error: Target Branch '_v0.2.0' does not exist!"
             exit 1
           fi
-
-      - name: Run Rust Checks & Tests
-        run: |
-          cargo check --all-targets
-          cargo test
-
-      - name: Run Bun Install & Build
-        run: |
-          bun install --frozen-lockfile
-          cd apps/web
-          bun run build
 
       - name: Create & Auto-Merge PR into _v0.2.0
         env:
