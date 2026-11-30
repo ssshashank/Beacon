@@ -33,7 +33,7 @@ jobs:
       - name: Verify Target Branch Exists
         run: |
           echo "Verifying that target branch exists or not..."
-          if ! git show-ref --verify --quite "refs/remotes/origin/_v0.2.0";then
+          if ! git show-ref --verify --quiet "refs/remotes/origin/_v0.2.0";then
             echo "Error: Target Branch '_v0.2.0' does not exist!"
             exit 1
           fi
