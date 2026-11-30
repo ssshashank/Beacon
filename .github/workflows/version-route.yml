@@ -13,11 +13,11 @@ permissions:
 jobs:
   backend:
     name: Backend CI
-    uses: ./backend.yml
+    uses: ./.github/worflows/backend.yml
 
   frontend:
     name: Frontend CI
-    uses: ./frontend.yml
+    uses: ./.github/workflows/frontend.yml
 
   merge-to-v2:
     name: Auto-Merge to _v0.2.0
