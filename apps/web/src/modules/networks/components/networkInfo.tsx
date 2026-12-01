@@ -5,6 +5,7 @@ import { TagsIcon } from "../../../global/components/_icons/tag";
 import { NetworkIcons } from "../../../global/components/_icons/network";
 import { EjectIcon } from "../../../global/components/_icons/eject";
 import { LayersIcon } from "../../../global/components/_icons/layers";
+import { SectionCard } from "../../../global/components/_common/card";
 import { truncateLabel } from "../../containers/mapper";
 import { formatNetworkCreatedAt } from "../mapper";
 
@@ -19,12 +20,7 @@ function NetworkAbout(props: {
   enableIPv6: () => string;
 }) {
   return (
-    <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-      <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-        <InfoIcons size={14} color="#3277f8" />
-        <span class="text-md font-medium">About</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<InfoIcons size={14} color="#3277f8" />} title="About">
         <div class="flex items-center justify-between py-1">
           <span class="text-gray-400">ID:</span>
           <span class="font-mono text-neutral-300 truncate max-w-[280px]" title={props.id()}>
@@ -61,20 +57,14 @@ function NetworkAbout(props: {
           <span class="text-gray-400">IPv6:</span>
           <span>{props.enableIPv6()}</span>
         </div>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
 function NetworkSubnets(props: { ipamConfigs: () => Array<{ subnet?: string; gateway?: string }> }) {
   return (
     <Show when={props.ipamConfigs().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <NetworkIcons size={14} color="#82f969" />
-          <span class="text-md font-medium">Subnet & IPAM</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<NetworkIcons size={14} color="#82f969" />} title="Subnet & IPAM">
           <div class="grid grid-cols-2 gap-4 py-1 text-gray-400 font-medium">
             <span>Subnet</span>
             <span class="text-right">Gateway</span>
@@ -87,8 +77,7 @@ function NetworkSubnets(props: { ipamConfigs: () => Array<{ subnet?: string; gat
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -105,12 +94,7 @@ function NetworkContainers(props: {
 
   return (
     <Show when={props.containers().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <EjectIcon size={14} color="#EB3362" />
-          <span class="text-md font-medium">Connected Containers</span>
-        </div>
-        <div class="text-gray-200 pt-2 space-y-1">
+      <SectionCard icon={<EjectIcon size={14} color="#EB3362" />} title="Connected Containers" bodyClass="space-y-1">
           <div class="grid grid-cols-3 gap-2 py-1 text-gray-400 font-medium text-xs">
             <span>Container</span>
             <span class="text-center">IPv4 Address</span>
@@ -135,8 +119,7 @@ function NetworkContainers(props: {
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -146,12 +129,7 @@ function NetworkOptions(props: { options: () => Record<string, string> }) {
 
   return (
     <Show when={optionsList().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <LayersIcon size={14} color="#f59e0b" />
-          <span class="text-md font-medium">Driver Options</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<LayersIcon size={14} color="#f59e0b" />} title="Driver Options">
           <div class="grid grid-cols-2 gap-4 py-1 text-gray-400 font-medium">
             <span>Key</span>
             <span class="text-right">Value</span>
@@ -168,20 +146,14 @@ function NetworkOptions(props: { options: () => Record<string, string> }) {
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
 
 function NetworkLabels(props: { labelList: () => Array<[string, string]> }) {
   return (
-    <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-      <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-        <TagsIcon size={14} color="#f8ac29" />
-        <span class="text-md font-medium">Labels</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<TagsIcon size={14} color="#f8ac29" />} title="Labels">
         <Show
           when={props.labelList().length > 0}
           fallback={<p class="text-neutral-500 py-2 text-center text-sm">No labels found</p>}
@@ -203,8 +175,7 @@ function NetworkLabels(props: { labelList: () => Array<[string, string]> }) {
             )}
           </For>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
