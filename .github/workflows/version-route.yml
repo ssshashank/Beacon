@@ -54,7 +54,7 @@ jobs:
               --head "$SOURCE_BRANCH" \
               --title "feat(_v0.2.0): merge $SOURCE_BRANCH" \
               --body "Automated merge into _v0.2.0 after Rust and Bun CI checks passed.")
-            gh pr merge "$PR_URL" --squash
+            gh pr merge "$PR_URL" --merge
           else
-            gh pr merge "$EXISTING_PR" --squash
+            gh pr merge "$EXISTING_PR" --merge
           fi
