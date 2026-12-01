@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
-import { listContainersQuery } from "../queries";
+import { revalidate, useLocation, useNavigate } from "@solidjs/router";
+import { inspectContainerByIDQuery, listContainersQuery, startContainer, stopContainer } from "../queries";
 import ContainerAPI from "../api";
 import EventStream from "../../events/stream";
 import { createBGColorGenerator } from "../../../global/reactivity/createBgColor";
@@ -16,7 +16,12 @@ import { ContainerStatus } from "../constant";
 import type { ComposeDTO, ContainerDTO, ContainerStatusType, PortMappingDTO } from "../types";
 import allContainersSvg from "~/assets/_svgs/allContainers.svg";
 import activeContainersSvg from "~/assets/_svgs/activeContainers.svg";
-import { isSidebarRouteActive } from "../../../global/utils/route";
+import {
+  getActiveRouteResourceId,
+  isMatchingResourceId,
+  isSidebarRouteActive,
+  redirectIfViewingDeletedResource,
+} from "../../../global/utils/route";
 import { StatusDot } from "../../../global/components/_common/statusDot";
 import {
   SidebarPanelHeader,
@@ -24,6 +29,7 @@ import {
   SidebarListItem,
   SidebarActionButton,
 } from "../../../global/components/_common/sidebarPanel";
+import { handleOpenPort } from "../../../global/utils/misc";
 
 function ComposeList(props: {
   composes: ComposeDTO[];
@@ -42,28 +48,19 @@ function ComposeList(props: {
   const isActiveRoute = (path: string) => isSidebarRouteActive(location.pathname, path);
   const navigate = useNavigate();
 
-  const handleOpenPort = (e: MouseEvent, ports?: PortMappingDTO[]) => {
-    e.stopPropagation();
-    if (!ports || ports.length === 0) return;
-    const mapped = ports.find((p) => p.host_port);
-    if (mapped?.host_port) {
-      const host = mapped.host_ip && mapped.host_ip !== "0.0.0.0" ? mapped.host_ip : "localhost";
-      window.open(`http://${host}:${mapped.host_port}`, "_blank");
-    }
-  };
-
   return (
     <Show
       when={props.composes.length > 0}
-      fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}
-    >
+      fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}>
       <Accordion class="mt-2">
         <For each={props?.composes}>
           {(compose) => {
             const [hexColor] = createBGColorGenerator(compose.label);
+
             const hasRunning = createMemo(() =>
               compose.containers?.some((c) => c.status === ContainerStatus.RUNNING)
             );
+
             const isGroupLoading = createMemo(() =>
               Boolean(props.loadingComposeIds[compose.id || compose.label])
             );
@@ -88,8 +85,7 @@ function ComposeList(props: {
                             title={`Start all in ${compose.label}`}
                             variant="success"
                             loading={isGroupLoading()}
-                            onClick={(e) => props.onStartGroup(e, compose)}
-                          >
+                            onClick={(e) => props.onStartGroup(e, compose)}>
                             <PlayIcon size={13} />
                           </SidebarActionButton>
                         }>
@@ -97,8 +93,7 @@ function ComposeList(props: {
                           title={`Stop all in ${compose.label}`}
                           variant="warning"
                           loading={isGroupLoading()}
-                          onClick={(e) => props.onStopGroup(e, compose)}
-                        >
+                          onClick={(e) => props.onStopGroup(e, compose)}>
                           <StopIcon size={13} />
                         </SidebarActionButton>
                       </Show>
@@ -106,8 +101,7 @@ function ComposeList(props: {
                         title={`Delete all in ${compose.label}`}
                         variant="danger"
                         disabled={isGroupLoading()}
-                        onClick={(e) => props.onDeleteGroup(e, compose)}
-                      >
+                        onClick={(e) => props.onDeleteGroup(e, compose)}>
                         <TrashIcon size={13} />
                       </SidebarActionButton>
                     </div>
@@ -147,8 +141,7 @@ function ComposeList(props: {
                                 <SidebarActionButton
                                   title="Open port in browser"
                                   variant="info"
-                                  onClick={(e) => handleOpenPort(e, c.ports)}
-                                >
+                                  onClick={(e) => handleOpenPort(e, c.ports)}>
                                   <LinkIcon size={13} />
                                 </SidebarActionButton>
                               </Show>
@@ -161,18 +154,15 @@ function ComposeList(props: {
                                     title="Start container"
                                     variant="success"
                                     loading={isContainerLoading()}
-                                    onClick={(e) => props.onStart(e, c.id)}
-                                  >
+                                    onClick={(e) => props.onStart(e, c.id)}>
                                     <PlayIcon size={13} />
                                   </SidebarActionButton>
-                                }
-                              >
+                                }>
                                 <SidebarActionButton
                                   title="Stop container"
                                   variant="warning"
                                   loading={isContainerLoading()}
-                                  onClick={(e) => props.onStop(e, c.id)}
-                                >
+                                  onClick={(e) => props.onStop(e, c.id)}>
                                   <StopIcon size={13} />
                                 </SidebarActionButton>
                               </Show>
@@ -182,8 +172,7 @@ function ComposeList(props: {
                                 title="Delete container"
                                 variant="danger"
                                 loading={isContainerLoading()}
-                                onClick={(e) => props.onDelete(e, c.id, c.name)}
-                              >
+                                onClick={(e) => props.onDelete(e, c.id, c.name)}>
                                 <TrashIcon size={13} />
                               </SidebarActionButton>
 
@@ -210,6 +199,8 @@ function ComposeList(props: {
 }
 
 export default function ContainersSidebarPanel(props: any) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const rawComposes = createMemo(() => listContainersQuery() ?? []);
   const [overrides, setOverrides] = createSignal<
     Record<string, { status?: ContainerStatusType; deleted?: boolean }>
@@ -217,64 +208,72 @@ export default function ContainersSidebarPanel(props: any) {
   const [loadingContainerIds, setLoadingContainerIds] = createSignal<Record<string, boolean>>({});
   const [loadingComposeIds, setLoadingComposeIds] = createSignal<Record<string, boolean>>({});
 
-  // Real-time synchronization via Docker SSE Events
+  // Hide deleted containers in the sidebar, refresh the list, and redirect if currently viewed.
+  const handleContainersDeleted = (deletedIds: string[]) => {
+    if (deletedIds.length === 0) return;
+
+    setOverrides((prev) => {
+      const next = { ...prev };
+      for (const id of deletedIds) {
+        next[id] = { deleted: true };
+      }
+      return next;
+    });
+    revalidate(listContainersQuery.key);
+
+    redirectIfViewingDeletedResource({
+      pathname: location.pathname,
+      baseRoute: "/containers",
+      deletedIds,
+      revalidateInspect: (activeId) => revalidate(inspectContainerByIDQuery.keyFor(activeId)),
+      navigate,
+    });
+  };
+
+  // Update status overrides in the sidebar and refresh active container details if open.
+  const applyContainersStatus = (ids: string[], status: ContainerStatusType) => {
+    if (ids.length === 0) return;
+
+    setOverrides((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        next[id] = { status };
+      }
+      return next;
+    });
+    revalidate(listContainersQuery.key);
+
+    const activeId = getActiveRouteResourceId(location.pathname, "/containers");
+    if (activeId && ids.some((id) => isMatchingResourceId(id, activeId))) {
+      revalidate(inspectContainerByIDQuery.keyFor(activeId));
+    }
+  };
+
+  // Real-time synchronization via shared Docker SSE stream
   createEffect(
     () => true,
-    () => {
-      let isDisposed = false;
-      const es = EventStream.streamDockerEvents();
+    () =>
+      EventStream.subscribeDockerEvents((data) => {
+        const type = (data.Type || data.type || "").toLowerCase();
+        if (type && type !== "container") return;
 
-      es.onmessage = (event) => {
-        if (isDisposed || !event?.data) return;
-        try {
-          const data = JSON.parse(event.data);
-          const type = (data.Type || data.type || "").toLowerCase();
-          if (type && type !== "container") return;
+        const action = (data.Action || data.status || "").toLowerCase();
+        const containerId = data.id || data.Actor?.ID || "";
+        if (!containerId) return;
 
-          const action = (data.Action || data.status || "").toLowerCase();
-          const containerId = data.id || data.Actor?.ID || "";
-          if (!containerId) return;
+        // Clear loading state when event confirms status change
+        setLoadingContainerIds((prev) => ({ ...prev, [containerId]: false }));
 
-          // Clear loading state when event confirms status change
-          setLoadingContainerIds((prev) => ({ ...prev, [containerId]: false }));
-
-          if (action === "start" || action === "unpause") {
-            setOverrides((prev) => ({
-              ...prev,
-              [containerId]: { status: ContainerStatus.RUNNING },
-            }));
-          } else if (action === "stop" || action === "die") {
-            setOverrides((prev) => ({
-              ...prev,
-              [containerId]: { status: ContainerStatus.EXITED },
-            }));
-          } else if (action === "pause") {
-            setOverrides((prev) => ({
-              ...prev,
-              [containerId]: { status: ContainerStatus.PAUSED },
-            }));
-          } else if (action === "destroy") {
-            setOverrides((prev) => ({
-              ...prev,
-              [containerId]: { deleted: true },
-            }));
-          }
-        } catch (err) {
-          console.error("Error processing docker event:", err);
+        if (action === "start" || action === "unpause") {
+          applyContainersStatus([containerId], ContainerStatus.RUNNING);
+        } else if (action === "stop" || action === "die") {
+          applyContainersStatus([containerId], ContainerStatus.EXITED);
+        } else if (action === "pause") {
+          applyContainersStatus([containerId], ContainerStatus.PAUSED);
+        } else if (action === "destroy") {
+          handleContainersDeleted([containerId]);
         }
-      };
-
-      es.onerror = () => {
-        es.close();
-      };
-
-      return () => {
-        isDisposed = true;
-        es.onmessage = null;
-        es.onerror = null;
-        es.close();
-      };
-    }
+      })
   );
 
   // Derive live composes by overlaying SSE overrides on query data
@@ -352,7 +351,8 @@ export default function ContainersSidebarPanel(props: any) {
     e.stopPropagation();
     setLoadingContainerIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await ContainerAPI.startContainer(id);
+      await startContainer(id);
+      applyContainersStatus([id], ContainerStatus.RUNNING);
     } catch (err) {
       console.error("Failed to start container:", err);
     } finally {
@@ -364,7 +364,8 @@ export default function ContainersSidebarPanel(props: any) {
     e.stopPropagation();
     setLoadingContainerIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await ContainerAPI.stopContainer(id);
+      await stopContainer(id);
+      applyContainersStatus([id], ContainerStatus.EXITED);
     } catch (err) {
       console.error("Failed to stop container:", err);
     } finally {
@@ -375,10 +376,14 @@ export default function ContainersSidebarPanel(props: any) {
   const handleDelete = async (e: MouseEvent, id: string, name: string) => {
     e.stopPropagation();
     if (confirm(`Are you sure you want to delete container "${name}"?`)) {
+      setLoadingContainerIds((prev) => ({ ...prev, [id]: true }));
       try {
         await ContainerAPI.deleteContainer(id);
+        handleContainersDeleted([id]);
       } catch (err) {
         console.error("Failed to delete container:", err);
+      } finally {
+        setLoadingContainerIds((prev) => ({ ...prev, [id]: false }));
       }
     }
   };
@@ -390,7 +395,11 @@ export default function ContainersSidebarPanel(props: any) {
     setLoadingComposeIds((prev) => ({ ...prev, [groupKey]: true }));
     stopped.forEach((c) => setLoadingContainerIds((prev) => ({ ...prev, [c.id]: true })));
     try {
-      await Promise.allSettled(stopped.map((c) => ContainerAPI.startContainer(c.id)));
+      const results = await Promise.allSettled(stopped.map((c) => startContainer(c.id)));
+      const startedIds = stopped
+        .filter((_, idx) => results[idx]?.status === "fulfilled")
+        .map((c) => c.id);
+      applyContainersStatus(startedIds, ContainerStatus.RUNNING);
     } finally {
       setLoadingComposeIds((prev) => ({ ...prev, [groupKey]: false }));
       stopped.forEach((c) => setLoadingContainerIds((prev) => ({ ...prev, [c.id]: false })));
@@ -404,7 +413,11 @@ export default function ContainersSidebarPanel(props: any) {
     setLoadingComposeIds((prev) => ({ ...prev, [groupKey]: true }));
     running.forEach((c) => setLoadingContainerIds((prev) => ({ ...prev, [c.id]: true })));
     try {
-      await Promise.allSettled(running.map((c) => ContainerAPI.stopContainer(c.id)));
+      const results = await Promise.allSettled(running.map((c) => stopContainer(c.id)));
+      const stoppedIds = running
+        .filter((_, idx) => results[idx]?.status === "fulfilled")
+        .map((c) => c.id);
+      applyContainersStatus(stoppedIds, ContainerStatus.EXITED);
     } finally {
       setLoadingComposeIds((prev) => ({ ...prev, [groupKey]: false }));
       running.forEach((c) => setLoadingContainerIds((prev) => ({ ...prev, [c.id]: false })));
@@ -414,8 +427,22 @@ export default function ContainersSidebarPanel(props: any) {
   const handleDeleteGroup = async (e: MouseEvent, compose: ComposeDTO) => {
     e.stopPropagation();
     if (confirm(`Are you sure you want to delete all containers in "${compose.label}"?`)) {
+      const groupKey = compose.id || compose.label;
       const containers = compose.containers ?? [];
-      await Promise.allSettled(containers.map((c) => ContainerAPI.deleteContainer(c.id)));
+      setLoadingComposeIds((prev) => ({ ...prev, [groupKey]: true }));
+      containers.forEach((c) => setLoadingContainerIds((prev) => ({ ...prev, [c.id]: true })));
+      try {
+        const results = await Promise.allSettled(
+          containers.map((c) => ContainerAPI.deleteContainer(c.id))
+        );
+        const deletedIds = containers
+          .filter((_, idx) => results[idx]?.status === "fulfilled")
+          .map((c) => c.id);
+        handleContainersDeleted(deletedIds);
+      } finally {
+        setLoadingComposeIds((prev) => ({ ...prev, [groupKey]: false }));
+        containers.forEach((c) => setLoadingContainerIds((prev) => ({ ...prev, [c.id]: false })));
+      }
     }
   };
 

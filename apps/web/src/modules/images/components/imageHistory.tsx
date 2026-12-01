@@ -2,6 +2,7 @@ import { createMemo, For, Loading, Show } from "solid-js";
 import { getImageHistoryByIDQuery } from "../queries";
 import { formatBytes, formatTimeAgo } from "../mapper";
 import { LayersIcon } from "../../../global/components/_icons/layers";
+import { SectionCard } from "../../../global/components/_common/card";
 
 export interface ImageHistoryProps {
   id: string;
@@ -42,16 +43,15 @@ export default function ImageHistory(props: ImageHistoryProps) {
               </div>
             }
           >
-            <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-              <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-                <LayersIcon size={14} color="#82f969" />
-                <span class="text-md font-medium">Build History & Layers</span>
-                <span class="text-xs text-neutral-500 font-mono ml-auto">
+            <SectionCard
+              icon={<LayersIcon size={14} color="#82f969" />}
+              title="Build History & Layers"
+              headerAction={
+                <span class="text-xs text-neutral-500 font-mono">
                   {history().length} steps
                 </span>
-              </div>
-
-              <div class="pt-2 divide-y divide-neutral-800/60">
+              }
+              bodyClass="divide-y divide-neutral-800/60">
                 <For each={history()}>
                   {(layer, index) => {
                     const stepNum = () => history().length - index();
@@ -86,8 +86,7 @@ export default function ImageHistory(props: ImageHistoryProps) {
                     );
                   }}
                 </For>
-              </div>
-            </div>
+            </SectionCard>
           </Show>
         </Loading>
       </div>

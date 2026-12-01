@@ -1,13 +1,14 @@
 import { createMemo, createSignal, lazy, Loading, Show } from "solid-js";
-import { useLocation, useNavigate, useParams } from "@solidjs/router";
+import { revalidate, useLocation, useNavigate, useParams } from "@solidjs/router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../global/components/_common/tabs";
 import { StatusDot } from "../../../global/components/_common/statusDot";
-import Tooltip from "../../../global/components/_common/tooltip";
-import { CopyIcon } from "../../../global/components/_icons/copy";
+import { Button } from "../../../global/components/_common/button";
+import { Copyable } from "../../../global/components/_common/copyable";
+import { NotFoundState } from "../../../global/components/_common/emptyState";
+import { NetworkIcons } from "../../../global/components/_icons/network";
 import { TrashIcon } from "../../../global/components/_icons/trash";
-import { inspectNetworkByIDQuery } from "../../../modules/networks/queries";
+import { inspectNetworkByIDQuery, listNetworksQuery } from "../../../modules/networks/queries";
 import { createBGColorGenerator } from "../../../global/reactivity/createBgColor";
-import { createClipboard } from "../../../global/reactivity/createClipboard";
 import { ContainerStatus } from "../../../modules/containers/constant";
 import NetworksAPI from "../../../modules/networks/api";
 
@@ -17,7 +18,6 @@ export default function NetworkByIDScreen() {
   const params = useParams();
   const location: any = useLocation();
   const navigate = useNavigate();
-  const { copy, copied } = createClipboard();
   const [deleting, setDeleting] = createSignal(false);
 
   const decodedId = createMemo(() => decodeURIComponent(params?.id ?? ""));
@@ -46,8 +46,6 @@ export default function NetworkByIDScreen() {
     return Object.keys(containersObj).length > 0;
   });
 
-  const handleCopyId = () => copy(fullId());
-
   const handleDelete = async () => {
     const id = fullId();
     const name = networkName();
@@ -58,7 +56,9 @@ export default function NetworkByIDScreen() {
     setDeleting(true);
     try {
       await NetworksAPI.deleteNetworkByID(id);
-      navigate("/networks");
+      revalidate(listNetworksQuery.key);
+      revalidate(inspectNetworkByIDQuery.keyFor(decodedId()));
+      navigate("/networks", { replace: true });
     } catch (err) {
       console.error("Failed to delete network:", err);
       alert(`Failed to delete network "${name}". Predefined networks or networks in use cannot be deleted.`);
@@ -68,7 +68,18 @@ export default function NetworkByIDScreen() {
   };
 
   return (
-    <main class="w-full h-full p-2 flex flex-col">
+    <Show
+      when={inspectNetwork()}
+      fallback={
+        <NotFoundState
+          icon={<NetworkIcons size={44} color="#525252" />}
+          title="Network Not Found"
+          message="The requested network ID does not exist or may have been deleted."
+          actionLabel="Back to Networks"
+          actionTo="/networks"
+        />
+      }>
+      <main class="w-full h-full p-2 flex flex-col">
       {/* Header exactly like container/[id].tsx, images/[id].tsx, and volumes/[id].tsx */}
       <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0">
         <div>
@@ -82,25 +93,28 @@ export default function NetworkByIDScreen() {
                 <span class="text-gray-500 font-mono text-sm">
                   &nbsp;&nbsp;/&nbsp;&nbsp;{driver()}
                 </span>
-                <div class="flex items-center justify-start gap-3 cursor-pointer mt-0.5" onClick={handleCopyId}>
-                  <span class="text-xs text-gray-500 font-mono truncate max-w-[400px]" title={fullId()}>
-                    {fullId()}
-                  </span>
-                  <Tooltip as="span" title={copied() ? "copied" : "copy"}>
-                    <CopyIcon size={14} color="gray" />
-                  </Tooltip>
-                </div>
+                <Copyable
+                  value={fullId()}
+                  iconPosition="end"
+                  iconSize={14}
+                  showOnHover={false}
+                  copyOnRowClick={true}
+                  class="gap-3 mt-0.5"
+                  textClass="text-xs text-gray-500 font-mono truncate max-w-[400px]"
+                />
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={deleting()}
-                onClick={handleDelete}
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#222326] hover:bg-red-950/60 text-neutral-300 hover:text-red-400 border border-neutral-700/60 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50">
-                <TrashIcon size={13} />
+              <Button
+                variant="danger"
+                size="sm"
+                loading={deleting()}
+                onClick={handleDelete}>
+                <Show when={!deleting()}>
+                  <TrashIcon size={13} />
+                </Show>
                 <span>{deleting() ? "Deleting..." : "Delete"}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -137,6 +151,7 @@ export default function NetworkByIDScreen() {
           </Tabs>
         </div>
       </div>
-    </main>
+      </main>
+    </Show>
   );
 }

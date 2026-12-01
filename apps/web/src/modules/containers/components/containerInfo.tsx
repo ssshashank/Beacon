@@ -5,6 +5,7 @@ import { TagsIcon } from "../../../global/components/_icons/tag";
 import { truncateLabel } from "../mapper";
 import { PortsIcon } from "../../../global/components/_icons/ports";
 import { EjectIcon } from "../../../global/components/_icons/eject";
+import { SectionCard } from "../../../global/components/_common/card";
 import Copyable from "../../../global/components/_common/copyable";
 
 function ContainerAbout(props: any) {
@@ -32,12 +33,7 @@ function ContainerAbout(props: any) {
   ];
 
   return (
-    <div class='h-fit rounded bg-[#151619] p-3 min-w-0'>
-      <div class='flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700'>
-        <InfoIcons size={14} color="#3277f8" />
-        <span class='text-md font-medium'>About</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<InfoIcons size={14} color="#3277f8" />} title="About">
         <For each={aboutRows}>
           {(row) => (
             <div class='flex items-center justify-between py-1 group'>
@@ -69,19 +65,13 @@ function ContainerAbout(props: any) {
               : "-"}
           </span>
         </div>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
 function ContainerLabels(props: any) {
   return (
-    <div class='h-fit rounded bg-[#151619] p-3 min-w-0'>
-      <div class='flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700'>
-        <TagsIcon size={14} color="#f8ac29" />
-        <span class='text-md font-medium'>Labels</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<TagsIcon size={14} color="#f8ac29" />} title="Labels">
         <Show
           when={Object.keys(props.container()?.label ?? {}).length > 0}
           fallback={<p class="text-neutral-500 py-2 text-center">No labels found</p>}>
@@ -92,10 +82,9 @@ function ContainerLabels(props: any) {
           <For each={Object.entries(props.container()?.label ?? {})}>
             {([key, value]) => (
               <div class='grid grid-cols-2 gap-4 py-1 items-center'>
-                <Copyable
-                  value={key}
-                  textClass='text-gray-400 break-all'
-                />
+                <span class='text-gray-300'>
+                  {key}
+                </span>
                 <Copyable
                   value={value as string}
                   display={truncateLabel(key, value as string)}
@@ -106,8 +95,7 @@ function ContainerLabels(props: any) {
             )}
           </For>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
@@ -150,12 +138,7 @@ function ContainerPortForward(props: any) {
   });
 
   return (
-    <div class='h-fit rounded bg-[#151619] p-3 min-w-0'>
-      <div class='flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700'>
-        <PortsIcon size={14} color="#82f969" />
-        <span class='text-md font-medium'>Port Forwards</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<PortsIcon size={14} color="#82f969" />} title="Port Forwards">
         <Show
           when={ports().length > 0}
           fallback={<p class="text-neutral-500 py-2 text-center">No port forwards found</p>}>
@@ -174,8 +157,7 @@ function ContainerPortForward(props: any) {
             )}
           </For>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
@@ -202,12 +184,7 @@ function ContainerMount(props: any) {
   });
 
   return (
-    <div class='h-fit rounded bg-[#151619] p-3 min-w-0'>
-      <div class='flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700'>
-        <EjectIcon size={14} color="#EB3362" />
-        <span class='text-md font-medium'>Mounts</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<EjectIcon size={14} color="#EB3362" />} title="Mounts">
         <Show
           when={mounts().length > 0}
           fallback={<p class="text-neutral-500 py-2 text-center">No mounts found</p>}>
@@ -217,11 +194,10 @@ function ContainerMount(props: any) {
           </div>
           <For each={mounts()}>
             {(mount) => (
-              <div class='grid grid-cols-2 gap-4 py-1 items-center'>
-                <Copyable
-                  value={mount.source}
-                  textClass='text-blue-400 truncate'
-                />
+              <div class='grid grid-cols-2 gap-4 py-1 items-start'>
+                <span class="text-blue-400">
+                  {mount.source}
+                </span>
                 <Copyable
                   value={mount.destination}
                   align="right"
@@ -231,8 +207,7 @@ function ContainerMount(props: any) {
             )}
           </For>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 

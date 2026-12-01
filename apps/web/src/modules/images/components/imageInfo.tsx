@@ -8,6 +8,7 @@ import { FileIcon } from "../../../global/components/_icons/file";
 import { EjectIcon } from "../../../global/components/_icons/eject";
 import { FolderIcon } from "../../../global/components/_icons/folder";
 import { DiskIOIcons } from "../../../global/components/_icons/diskIO";
+import { SectionCard } from "../../../global/components/_common/card";
 import { truncateLabel } from "../../containers/mapper";
 import { formatBytes } from "../mapper";
 import { listContainersQuery } from "../../containers/queries";
@@ -22,12 +23,7 @@ function ImageAbout(props: {
   author: () => string;
 }) {
   return (
-    <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-      <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-        <InfoIcons size={14} color="#3277f8" />
-        <span class="text-md font-medium">About</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<InfoIcons size={14} color="#3277f8" />} title="About">
         <div class="flex items-center justify-between py-1">
           <span class="text-gray-400">ID:</span>
           <span class="truncate [direction:rtl] text-left max-w-[200px]" title={props.fullId()}>
@@ -66,8 +62,7 @@ function ImageAbout(props: {
           <span class="text-gray-400">Created At:</span>
           <span>{props.createdDate()}</span>
         </div>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
@@ -79,12 +74,7 @@ function ImageConfig(props: {
   stopSignal: () => string;
 }) {
   return (
-    <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-      <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-        <LayersIcon size={14} color="#82f969" />
-        <span class="text-md font-medium">Config</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<LayersIcon size={14} color="#82f969" />} title="Config">
         <Show when={props.cmd() && props.cmd() !== "-"}>
           <div class="flex items-center justify-between py-1">
             <span class="text-gray-400">Command (CMD):</span>
@@ -115,20 +105,14 @@ function ImageConfig(props: {
             <span>{props.stopSignal()}</span>
           </div>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
 function ImagePorts(props: { ports: () => string[] }) {
   return (
     <Show when={props.ports().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <PortsIcon size={14} color="#82f969" />
-          <span class="text-md font-medium">Port Forwards</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<PortsIcon size={14} color="#82f969" />} title="Port Forwards">
           <div class="grid grid-cols-2 gap-4 py-1 text-gray-400 font-medium">
             <span>Port</span>
             <span class="text-right">Protocol</span>
@@ -144,8 +128,7 @@ function ImagePorts(props: { ports: () => string[] }) {
               );
             }}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -153,12 +136,7 @@ function ImagePorts(props: { ports: () => string[] }) {
 function ImageVolumes(props: { volumes: () => string[] }) {
   return (
     <Show when={props.volumes().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <FolderIcon size={14} color="#f59e0b" />
-          <span class="text-md font-medium">Declared Volumes</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<FolderIcon size={14} color="#f59e0b" />} title="Declared Volumes">
           <For each={props.volumes()}>
             {(vol) => (
               <div class="flex items-center justify-between py-1">
@@ -167,8 +145,7 @@ function ImageVolumes(props: { volumes: () => string[] }) {
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -180,12 +157,7 @@ function ImageStorage(props: {
 }) {
   return (
     <Show when={props.layersCount() > 0 || (props.driver() && props.driver() !== "-")}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <DiskIOIcons size={14} color="#a855f7" />
-          <span class="text-md font-medium">Storage & Layers</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<DiskIOIcons size={14} color="#a855f7" />} title="Storage & Layers">
           <Show when={props.driver() && props.driver() !== "-"}>
             <div class="flex items-center justify-between py-1">
               <span class="text-gray-400">Storage Driver:</span>
@@ -213,8 +185,7 @@ function ImageStorage(props: {
               </div>
             </div>
           </Show>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -224,12 +195,7 @@ function ImageUsedBy(props: { containers: () => Array<{ id: string; name: string
 
   return (
     <Show when={props.containers().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <EjectIcon size={14} color="#EB3362" />
-          <span class="text-md font-medium">Used By</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<EjectIcon size={14} color="#EB3362" />} title="Used By">
           <div class="grid grid-cols-2 gap-4 py-1 text-gray-400 font-medium">
             <span>Container</span>
             <span class="text-right">Status</span>
@@ -246,8 +212,7 @@ function ImageUsedBy(props: { containers: () => Array<{ id: string; name: string
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -255,12 +220,7 @@ function ImageUsedBy(props: { containers: () => Array<{ id: string; name: string
 function ImageEnvironment(props: { envList: () => Array<{ key: string; value: string }> }) {
   return (
     <Show when={props.envList().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <FileIcon size={14} color="#38bdf8" />
-          <span class="text-md font-medium">Environment</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<FileIcon size={14} color="#38bdf8" />} title="Environment">
           <div class="grid grid-cols-2 gap-4 py-1 text-gray-400 font-medium">
             <span>Key</span>
             <span class="text-right">Value</span>
@@ -277,20 +237,14 @@ function ImageEnvironment(props: { envList: () => Array<{ key: string; value: st
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
 
 function ImageLabels(props: { labelList: () => Array<[string, string]> }) {
   return (
-    <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-      <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-        <TagsIcon size={14} color="#f8ac29" />
-        <span class="text-md font-medium">Labels</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<TagsIcon size={14} color="#f8ac29" />} title="Labels">
         <Show
           when={props.labelList().length > 0}
           fallback={<p class="text-neutral-500 py-2 text-center">No labels found</p>}
@@ -312,8 +266,7 @@ function ImageLabels(props: { labelList: () => Array<[string, string]> }) {
             )}
           </For>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 

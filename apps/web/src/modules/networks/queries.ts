@@ -11,7 +11,13 @@ export const listNetworksQuery = query(async (): Promise<NetworkDTO[]> => {
 
 export const inspectNetworkByIDQuery = query(async (id: string): Promise<NetworkInspectDTO | null> => {
   if (!id) return null;
-  const response = await NetworksAPI.inspectNetworkByID(id);
-  const rb: any = response?.responseBody;
-  return rb?.body ?? rb ?? null;
+  try {
+    const response = await NetworksAPI.inspectNetworkByID(id);
+    const rb: any = response?.responseBody;
+    const data = rb?.body ?? rb;
+    if (!data || Array.isArray(data) || (!data.Id && !data.Name)) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }, "inspectNetworkById");

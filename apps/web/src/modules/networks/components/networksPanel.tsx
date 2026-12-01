@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
-import { listNetworksQuery } from "../queries";
+import { revalidate, useLocation, useNavigate } from "@solidjs/router";
+import { inspectNetworkByIDQuery, listNetworksQuery } from "../queries";
 import NetworksAPI from "../api";
 import EventStream from "../../events/stream";
 import { createBGColorGenerator } from "../../../global/reactivity/createBgColor";
@@ -11,7 +11,7 @@ import { ContainerStatus } from "../../containers/constant";
 import type { NetworkDTO } from "../types";
 import { formatTimeAgoString } from "../mapper";
 import allContainersSvg from "~/assets/_svgs/allContainers.svg";
-import { isSidebarRouteActive } from "../../../global/utils/route";
+import { isSidebarRouteActive, redirectIfViewingDeletedResource } from "../../../global/utils/route";
 import { listContainersQuery } from "../../containers/queries";
 import {
   SidebarPanelHeader,
@@ -94,50 +94,52 @@ function NetworkList(props: {
 }
 
 export default function NetworksSidebarPanel(props: any) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const rawNetworks = createMemo(() => listNetworksQuery() ?? []);
   const rawContainers = createMemo(() => listContainersQuery() ?? []);
   const [deletedIds, setDeletedIds] = createSignal<Record<string, boolean>>({});
   const [loadingNetworkIds, setLoadingNetworkIds] = createSignal<Record<string, boolean>>({});
 
-  // Real-time synchronization via Docker SSE Events
+  const handleNetworksDeleted = (ids: string[]) => {
+    if (ids.length === 0) return;
+
+    setDeletedIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        next[id] = true;
+      }
+      return next;
+    });
+    revalidate(listNetworksQuery.key);
+
+    redirectIfViewingDeletedResource({
+      pathname: location.pathname,
+      baseRoute: "/networks",
+      deletedIds: ids,
+      revalidateInspect: (activeId) => revalidate(inspectNetworkByIDQuery.keyFor(activeId)),
+      navigate,
+    });
+  };
+
+  // Real-time synchronization via shared Docker SSE stream
   createEffect(
     () => true,
-    () => {
-      let isDisposed = false;
-      const es = EventStream.streamDockerEvents();
+    () =>
+      EventStream.subscribeDockerEvents((data) => {
+        const type = (data.Type || data.type || "").toLowerCase();
+        if (type && type !== "network") return;
 
-      es.onmessage = (event) => {
-        if (isDisposed || !event?.data) return;
-        try {
-          const data = JSON.parse(event.data);
-          const type = (data.Type || data.type || "").toLowerCase();
-          if (type && type !== "network") return;
+        const action = (data.Action || data.status || "").toLowerCase();
+        const networkId = data.Actor?.ID || data.id || "";
+        if (!networkId) return;
 
-          const action = (data.Action || data.status || "").toLowerCase();
-          const networkId = data.Actor?.ID || data.id || "";
-          if (!networkId) return;
+        setLoadingNetworkIds((prev) => ({ ...prev, [networkId]: false }));
 
-          setLoadingNetworkIds((prev) => ({ ...prev, [networkId]: false }));
-
-          if (action === "destroy" || action === "delete") {
-            setDeletedIds((prev) => ({ ...prev, [networkId]: true }));
-          }
-        } catch (err) {
-          console.error("Error processing docker network event:", err);
+        if (action === "destroy" || action === "delete") {
+          handleNetworksDeleted([networkId]);
         }
-      };
-
-      es.onerror = () => {
-        es.close();
-      };
-
-      return () => {
-        isDisposed = true;
-        es.onmessage = null;
-        es.onerror = null;
-        es.close();
-      };
-    }
+      })
   );
 
   // Set of network names and IDs referenced by containers
@@ -183,7 +185,7 @@ export default function NetworksSidebarPanel(props: any) {
       setLoadingNetworkIds((prev) => ({ ...prev, [id]: true }));
       try {
         await NetworksAPI.deleteNetworkByID(id);
-        setDeletedIds((prev) => ({ ...prev, [id]: true }));
+        handleNetworksDeleted([id]);
       } catch (err) {
         console.error("Failed to delete network:", err);
         alert(`Failed to delete network "${name}". Predefined networks or networks in use cannot be deleted.`);

@@ -1,86 +1,35 @@
-import { createMemo, createSignal, For, onCleanup } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { DiskIOIcons } from "../../../global/components/_icons/diskIO";
+import { SectionCard } from "../../../global/components/_common/card";
 import { formatRate, formatStreamByte } from "../mapper";
 import { BAR_WIDTH, GAP } from "../constant";
+import { createBarChartBuffer, StatBadge } from "./statsShared";
 
 export function DiskIOStats(props: any) {
-  const [width, setWidth] = createSignal<number>(0);
+  const { containerRef, displayBars } = createBarChartBuffer<any, any>(
+    () => props.stats || [],
+    (item) => item?.disk ?? null,
+    null
+  );
 
-  let observer: ResizeObserver | undefined;
-
-  const parentElement = (el: HTMLDivElement) => {
-    observer = new ResizeObserver(([entry]) => {
-      setWidth(entry.contentRect.width);
-    });
-    observer.observe(el);
-  };
-
-  onCleanup(() => observer?.disconnect());
-  const bufferSize = createMemo(() => Math.max(1, Math.floor((width() + GAP) / (BAR_WIDTH + GAP))));
-
-  // Show the read and write bars
-  const displayBars = createMemo(() => {
-    const cap = bufferSize();
-    const list = props.stats || [];
-
-    if (list.length < cap) {
-      const pad = new Array(cap - list.length).fill(null);
-
-      return [
-        ...pad,
-        ...list.map((item: any) => item?.disk ?? null),
-      ];
-    }
-
-    return list
-      .slice(-cap)
-      .map((item: any) => item?.disk ?? null);
-  });
-
-  // Get the max total from the stream data
-  const maxTotal = createMemo(() => {
-    const values = displayBars()
-      .filter(Boolean)
-      .map((item: any) => {
-        const read = Number(item?.read ?? 0);
-        const write = Number(item?.write ?? 0);
-
-        return read + write;
-      });
-
-    return Math.max(...values, 0);
-  });
-
-  // Show current disk usage
   const currentDisk = createMemo(() => {
     const list = props.stats;
-
     return list.at(-1)?.disk ?? {
       read: 0,
-      write: 0
+      write: 0,
     };
   });
 
   return (
-    <div class='h-fit rounded bg-[#151619] p-3 min-w-0'>
-      <div class='flex items-start justify-between gap-3'>
-        <div class='flex items-center justify-between gap-3'>
-          <DiskIOIcons size={14} color='#FF788D' />
-          <span class="text-md font-medium">Disk</span>
-        </div>
-      </div>
-      <div class='flex items-center justify-between pt-5 flex-wrap gap-y-2'>
-        <div class='flex items-center gap-2 flex-wrap'>
-          <div class='px-3 py-0.5  w-fit rounded-md  flex items-center gap-2 bg-gray-500/20 flex-wrap'>
-            <p class='text-gray-500'>Read : </p> {formatRate(currentDisk()?.read)}
-          </div>
-          <div class='px-3 py-0.5  bg-gray-500/20 w-fit rounded-md flex items-center gap-2 flex-wrap'>
-            <p class='text-gray-500'>Write:</p> {formatRate(currentDisk()?.write)}
-          </div>
+    <SectionCard icon={<DiskIOIcons size={14} color="#FF788D" />} title="Disk" divided={false}>
+      <div class="flex items-center justify-between pt-5 flex-wrap gap-y-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <StatBadge label="Read :" value={formatRate(currentDisk()?.read)} />
+          <StatBadge label="Write:" value={formatRate(currentDisk()?.write)} />
         </div>
       </div>
       <div
-        ref={parentElement}
+        ref={containerRef}
         class="flex w-full items-end h-20 mt-10 overflow-hidden"
         style={{ gap: `${GAP}px` }}>
         <For each={displayBars()}>
@@ -89,7 +38,8 @@ export function DiskIOStats(props: any) {
             const write = Number.isNaN(val?.write) ? 1 : (val?.write > 0 ? formatStreamByte(val?.write) : 1);
 
             return (
-              <div class="flex h-full shrink-0 flex-col justify-end transition-all origin-bottom"
+              <div
+                class="flex h-full shrink-0 flex-col justify-end transition-all origin-bottom"
                 style={{
                   width: `${BAR_WIDTH}px`,
                 }}>
@@ -112,6 +62,6 @@ export function DiskIOStats(props: any) {
           }}
         </For>
       </div>
-    </div>
+    </SectionCard>
   );
 }

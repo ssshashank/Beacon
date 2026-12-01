@@ -6,7 +6,7 @@ import { formatCPUStats, formatDiskIOStats, formatMemoryStats, formatNetworkStat
 import { NetworkStats } from "./networkStats";
 import { DiskIOStats } from "./diskIOStats";
 import { PIdStats } from "./pidStats";
-import { BASE_URL } from "../../../global/constants/network";
+import ContainerStream from "../stream";
 
 export default function ContainerStats(props: any) {
   const [stats, setStats] = createSignal<StatPoint[]>([]);
@@ -44,7 +44,7 @@ export default function ContainerStats(props: any) {
       previousNetwork = undefined;
 
       let isDisposed = false;
-      const es = new EventSource(`${BASE_URL}/containers/getContainerResourceUsageStatsById/${id}`);
+      const es = ContainerStream.streamContainerStats(id);
       es.onopen = () => {
         if (!isDisposed) setIsConnected(true);
       };

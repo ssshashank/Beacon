@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import ContainerStream from "../stream";
 import { ContainerLogsDTO } from "../types";
+import { Button } from "../../../global/components/_common/button";
 
 type LogLevel = "error" | "warn" | "notice" | "info" | "default";
 
@@ -237,14 +238,16 @@ export default function ContainerLogs(props: any) {
       </div>
 
       <Show when={!isAtBottom() && logs().length > 0}>
-        <button
+        <Button
+          variant="unstyled"
+          size="none"
           onClick={() => {
             scrollToBottom();
             setIsAtBottom(true);
           }}
           class="absolute bottom-12 md:bottom-4 right-6 bg-gray-800/40 hover:bg-gray-700/50 backdrop-blur-lg text-neutral-200 hover:text-white text-xs px-3 py-1.5 rounded-md shadow-xl border border-white/10 flex items-center gap-1.5 transition-all cursor-pointer">
           <span>↓ Jump to latest</span>
-        </button>
+        </Button>
       </Show>
     </div>
   );
