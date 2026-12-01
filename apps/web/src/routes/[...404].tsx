@@ -1,26 +1,23 @@
-import { Title } from '@solidjs/meta';
-import type { RouteDefinition } from '@solidjs/router';
-import { httpStatus } from '@solidjs/web';
+import { Title } from "@solidjs/meta";
+import type { RouteDefinition } from "@solidjs/router";
+import { httpStatus } from "@solidjs/web";
+import { NotFoundState } from "../global/components/_common/emptyState";
 
-// The catch-all route. httpStatus() is a no-op in the browser and takes
-// effect when SSR is enabled; it runs in preload so the status code is set
-// before the response head flushes.
+// Sets HTTP 404 when SSR is enabled while keeping client fallback consistent.
 export const route = {
   preload: () => httpStatus(404),
 } satisfies RouteDefinition;
 
 export default function NotFound() {
   return (
-    <main>
-      <Title>Not Found - Solid App</Title>
-      <h1>Page Not Found</h1>
-      <p>
-        Visit{' '}
-        <a href="https://docs.solidjs.com" target="_blank" rel="noreferrer">
-          docs.solidjs.com
-        </a>{' '}
-        to learn how to build Solid apps.
-      </p>
+    <main class="w-screen h-screen bg-[#0A0A0B] flex items-center justify-center">
+      <Title>Page Not Found - Beacon</Title>
+      <NotFoundState
+        title="Page Not Found"
+        message="The page you requested does not exist."
+        actionLabel="Go to Containers"
+        actionTo="/containers"
+      />
     </main>
   );
 }
