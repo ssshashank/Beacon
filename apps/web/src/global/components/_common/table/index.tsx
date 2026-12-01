@@ -9,6 +9,7 @@ import { ChevronRightIcon } from "../../_icons/chevronRight";
 import { ChevronUpIcon } from "../../_icons/chevronUp";
 import { ChevronsUpDownIcon } from "../../_icons/chevronsUpDown";
 import { _CN } from "../../../utils/cn";
+import { Button } from "../button";
 
 type TableType = {
   children?: JSX.Element;
@@ -217,29 +218,35 @@ const TablePagination = (_props: TablePaginationProps) => {
           Page {ctx.store.currentPage} of {ctx.totalPages()}
         </div>
         <div class="flex gap-2">
-          <button
+          <Button
+            variant="unstyled"
+            size="none"
             class={ctx.store.currentPage === 1 ? "" : "cursor-pointer"}
             disabled={ctx.store.currentPage === 1}
             onClick={() => ctx.setPage(ctx.store.currentPage - 1)}>
             <ChevronLeftIcon size={18} color={ctx.store.currentPage === 1 ? "" : "black"} />
-          </button>
+          </Button>
           {/* Pages */}
           <For each={Array.from({ length: ctx.totalPages() })}>
             {(_, i) => (
-              <button
+              <Button
+                variant="unstyled"
+                size="none"
                 class={`px-[9px] py-[4px] ${ctx.store.currentPage === i() + 1 ? "bg-gray-200 rounded" : ""} cursor-pointer text-sm`}
                 onClick={() => ctx.setPage(i() + 1)}>
                 {i() + 1}
-              </button>
+              </Button>
             )}
           </For>
           {/* Next */}
-          <button
+          <Button
+            variant="unstyled"
+            size="none"
             class={ctx.store.currentPage === ctx.totalPages() ? "" : "cursor-pointer"}
             disabled={ctx.store.currentPage === ctx.totalPages()}
             onClick={() => ctx.setPage(ctx.store.currentPage + 1)}>
             <ChevronRightIcon size={18} color={ctx.store.currentPage === ctx.totalPages() ? "" : "black"} />
-          </button>
+          </Button>
         </div>
       </div>
     </Show>
