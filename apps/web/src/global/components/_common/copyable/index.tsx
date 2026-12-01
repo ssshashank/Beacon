@@ -16,6 +16,7 @@ export interface CopyableProps {
   textClass?: string;
   children?: JSX.Element;
   showOnHover?: boolean;
+  copyOnRowClick?: boolean;
 }
 
 /**
@@ -58,8 +59,10 @@ export function Copyable(props: CopyableProps) {
 
   return (
     <div
+      onClick={props.copyOnRowClick ? handleCopy : undefined}
       class={_CN(
         "group flex items-center gap-2 min-w-0",
+        props.copyOnRowClick && "cursor-pointer",
         align() === "right" && "justify-end",
         props.class
       )}>
