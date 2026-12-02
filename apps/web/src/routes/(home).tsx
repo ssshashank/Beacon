@@ -99,7 +99,7 @@ export default function HomeLayout(props: RouteSectionProps) {
       <div class="w-full h-screen mx-auto p-2.5">
         <div class="flex items-start justify-start w-[calc(100vw-20px)] h-[calc(100vh-20px)]">
           <Sidebar _navItems={_navItems} isActiveRoutes={isActiveRoutes} />
-          <div class="rounded-md w-full md:w-[calc(100vw-420px)] h-[calc(100vh-20px)] bg-[#151619] overflow-y-auto">
+          <div class="rounded-md w-full md:w-[calc(100vw-420px)] h-[calc(100vh-20px)] bg-[#151619] overflow-y-auto overflow-x-hidden min-w-0">
             {props?.children}
           </div>
         </div>

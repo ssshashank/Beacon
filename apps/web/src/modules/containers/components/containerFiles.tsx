@@ -588,7 +588,7 @@ function FilePreviewPane(props: FilePreviewPaneProps) {
               when={!props.isLoading}
               fallback={
                 <div class="flex-1 flex items-center justify-center gap-2 text-neutral-400 text-sm">
-                  <span class="w-3.5 h-3.5 border-2 border-neutral-500 border-t-transparent rounded-full animate-spin" />
+                  <Spinner size={14} />
                   <span>Loading file preview...</span>
                 </div>
               }>
@@ -748,22 +748,13 @@ export default function ContainerFiles(props: any) {
 
   return (
     <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto">
-      <div class="p-1">
+      <div class={["p-1", { "h-full": isPreviewMode() }]}>
         <SectionCard
           icon={<FilesIcon size={14} color="#FED703" />}
           title="Files"
-          bodyClass="pt-0">
-      <div class={["p-1", { "h-full": isPreviewMode() }]}>
-        <div
-          class={[
-            "rounded bg-[#151619] p-3",
-            isPreviewMode() ? "h-full flex flex-col" : "h-fit",
-          ]}>
-          <div class="flex items-center justify-between border-b-[0.03px] pb-3 border-neutral-700 shrink-0">
-            <div class="flex items-center justify-start gap-3">
-              <FilesIcon size={14} color="#FED703" />
-              <span class="text-md font-medium">Files</span>
-            </div>
+          class={isPreviewMode() ? "h-full flex flex-col" : undefined}
+          bodyClass={isPreviewMode() ? "pt-0 flex-1 min-h-0 flex flex-col" : "pt-0"}
+          headerAction={
             <Button
               type="button"
               onClick={togglePreviewMode}
@@ -774,12 +765,12 @@ export default function ContainerFiles(props: any) {
                   : "border-gray-500/45 bg-gray-500/12 text-gray-300 shadow-[0_0_12px_rgba(16,185,129,0.12)] hover:bg-emerald-500/20 hover:border-emerald-400/70"
               )}>
               <EyeIcon size={13} color="currentColor" />
-              <span>{isPreviewMode() ? "Exit" : "Preview"}</span>
+              <span>{isPreviewMode() ? "Exit preview" : "Preview"}</span>
               <Show when={isPreviewMode()}>
                 <span class="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
               </Show>
             </Button>
-          </div>
+          }>
           <Show
             when={!isLoading()}
             fallback={

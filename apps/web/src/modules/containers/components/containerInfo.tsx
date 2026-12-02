@@ -13,6 +13,7 @@ function ContainerAbout(props: any) {
     {
       label: "Name:",
       value: () => props.container()?.name,
+      textClass: "truncate max-w-[240px]",
     },
     {
       label: "ID:",
@@ -24,6 +25,7 @@ function ContainerAbout(props: any) {
       label: "Image:",
       value: () => props.container()?.image?.name,
       display: () => truncateLabel("image", props.container()?.image?.name as string),
+      textClass: "truncate max-w-[240px]",
     },
     {
       label: "Command:",
@@ -36,27 +38,28 @@ function ContainerAbout(props: any) {
     <SectionCard icon={<InfoIcons size={14} color="#3277f8" />} title="About">
         <For each={aboutRows}>
           {(row) => (
-            <div class='flex items-center justify-between py-1 group'>
-              <span class='text-gray-400'>{row.label}</span>
+            <div class='flex items-center justify-between gap-4 py-1 group min-w-0'>
+              <span class='text-gray-400 shrink-0'>{row.label}</span>
               <Copyable
                 value={row.value()}
                 display={row.display?.()}
+                align="right"
                 textClass={row.textClass}
               />
             </div>
           )}
         </For>
-        <div class='flex items-center justify-between py-1'>
-          <span class='text-gray-400'>
+        <div class='flex items-center justify-between gap-4 py-1 min-w-0'>
+          <span class='text-gray-400 shrink-0'>
             State:
           </span>
           <StatusLabel status={props.container()?.status} />
         </div>
-        <div class='flex items-center justify-between py-1'>
-          <span class='text-gray-400'>
+        <div class='flex items-center justify-between gap-4 py-1 min-w-0'>
+          <span class='text-gray-400 shrink-0'>
             Started At:
           </span>
-          <span>
+          <span class='truncate text-right'>
             {props.container()?.up_status
               ? new Date(props.container()?.up_status).toLocaleString("en-IN", {
                 dateStyle: "medium",
@@ -81,8 +84,8 @@ function ContainerLabels(props: any) {
           </div>
           <For each={Object.entries(props.container()?.label ?? {})}>
             {([key, value]) => (
-              <div class='grid grid-cols-2 gap-4 py-1 items-center'>
-                <span class='text-gray-300'>
+              <div class='grid grid-cols-2 gap-4 py-1 items-center min-w-0'>
+                <span class='text-gray-300 truncate min-w-0' title={key}>
                   {key}
                 </span>
                 <Copyable
@@ -194,10 +197,12 @@ function ContainerMount(props: any) {
           </div>
           <For each={mounts()}>
             {(mount) => (
-              <div class='grid grid-cols-2 gap-4 py-1 items-start'>
-                <span class="text-blue-400">
-                  {mount.source}
-                </span>
+              <div class='grid grid-cols-2 gap-4 py-1 items-start min-w-0'>
+                <Copyable
+                  value={mount.source}
+                  iconPosition="end"
+                  textClass='text-blue-400 truncate'
+                />
                 <Copyable
                   value={mount.destination}
                   align="right"
@@ -213,8 +218,8 @@ function ContainerMount(props: any) {
 
 export default function ContainerInfo(props: any) {
   return (
-    <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto">
-      <div class='p-1 grid grid-cols-1 gap-2 items-start w-full min-w-0'>
+    <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto overflow-x-hidden min-w-0">
+      <div class='p-1 grid grid-cols-[minmax(0,1fr)] gap-2 items-start w-full min-w-0'>
         <Loading
           fallback={
             <h1>
