@@ -65,13 +65,13 @@ const SectionCard = (props: SectionCardProps) => {
           "flex items-center justify-between gap-3",
           isDivided() && "border-b-[0.03px] pb-3 border-neutral-700"
         )}>
-        <div class="flex items-center justify-start gap-3">
+        <div class="flex items-center justify-start gap-3 min-w-0">
           {props.icon}
-          <span class="text-md font-medium">{props.title}</span>
+          <span class="text-md font-medium truncate">{props.title}</span>
         </div>
         {props.headerAction}
       </div>
-      <div class={_CN("text-gray-200", isDivided() ? "pt-2" : "", props.bodyClass)}>
+      <div class={_CN("text-gray-200 min-w-0", isDivided() ? "pt-2" : "", props.bodyClass)}>
         {props.children}
       </div>
     </div>

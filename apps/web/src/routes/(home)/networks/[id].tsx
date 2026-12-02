@@ -79,20 +79,22 @@ export default function NetworkByIDScreen() {
           actionTo="/networks"
         />
       }>
-      <main class="w-full h-full p-2 flex flex-col">
+      <main class="w-full h-full p-2 flex flex-col min-w-0">
       {/* Header exactly like container/[id].tsx, images/[id].tsx, and volumes/[id].tsx */}
-      <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0">
+      <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0 min-w-0">
         <div>
-          <div class="flex items-center justify-between">
-            <div class="flex items-center justify-start gap-3">
+          <div class="flex items-center justify-between gap-3 min-w-0">
+            <div class="flex items-center justify-start gap-3 min-w-0 flex-1">
               <StatusDot status={isInUse() ? ContainerStatus.RUNNING : ContainerStatus.EXITED} size={10} />
-              <div>
-                <span style={{ color: titleColor() }} class="text-md font-medium">
-                  {networkName()}
-                </span>
-                <span class="text-gray-500 font-mono text-sm">
-                  &nbsp;&nbsp;/&nbsp;&nbsp;{driver()}
-                </span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span style={{ color: titleColor() }} class="text-md font-medium truncate">
+                    {networkName()}
+                  </span>
+                  <span class="text-gray-500 font-mono text-sm shrink-0">
+                    / {driver()}
+                  </span>
+                </div>
                 <Copyable
                   value={fullId()}
                   iconPosition="end"
@@ -121,10 +123,10 @@ export default function NetworkByIDScreen() {
       </div>
 
       {/* Main Tabs Area */}
-      <div class="flex-1 min-h-0">
-        <div class="h-full flex flex-col">
+      <div class="flex-1 min-h-0 min-w-0">
+        <div class="h-full flex flex-col min-w-0">
           <Tabs defaultValue="info">
-            <div class="w-fit">
+            <div class="w-fit max-w-full overflow-x-auto">
               <TabsList style="mt-1 bg-[#0A0A0B] p-1 rounded-md gap-1 w-fit" indicatorStyle="bg-[#3B3B3B80]">
                 <TabsTrigger value="info" style="flex flex-row items-center justify-center gap-3 text-center">
                   <span>Info</span>
@@ -132,8 +134,8 @@ export default function NetworkByIDScreen() {
               </TabsList>
             </div>
 
-            <div class="mt-2 w-full rounded-md flex-1 min-h-0">
-              <TabsContent value="info" class="h-full overflow-y-auto">
+            <div class="mt-2 w-full rounded-md flex-1 min-h-0 min-w-0">
+              <TabsContent value="info" class="h-full overflow-y-auto overflow-x-hidden min-w-0">
                 <Loading
                   fallback={
                     <div class="h-full flex items-center justify-center text-gray-500">

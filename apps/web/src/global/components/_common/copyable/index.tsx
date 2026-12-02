@@ -73,7 +73,7 @@ export function Copyable(props: CopyableProps) {
       <Show
         when={props.children}
         fallback={
-          <span class={props.textClass} title={titleText()}>
+          <span class={_CN("min-w-0", props.textClass)} title={titleText()}>
             {displayText()}
           </span>
         }>
