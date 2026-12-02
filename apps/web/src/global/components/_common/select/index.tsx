@@ -7,6 +7,7 @@ import { _CN } from "../../../utils/cn";
 import { createOutsideClick } from "../../../reactivity/createOutsideClick";
 import { createFloatingPopper } from "../../../reactivity/createFloatingPopper";
 import { SelectContext, SelectItemRecord, useSelect } from "./context";
+import { Button } from "../button";
 
 type SelectType = {
   children?: JSX.Element;
@@ -299,13 +300,16 @@ const SelectPlaceholder = (props: SelectPlaceholderProps) => {
         {(item) => (
           <span class="bg-black shrink-0 text-white px-2 py-1 rounded text-xs flex items-center gap-3">
             {item.value}
-            <button
-              onClick={(e) => {
+            <Button
+              variant="unstyled"
+              size="none"
+              class="cursor-pointer"
+              onClick={(e: MouseEvent) => {
                 e.stopPropagation();
                 ctx.toggleValue(item);
               }}>
               ✕
-            </button>
+            </Button>
           </span>
         )}
       </For>

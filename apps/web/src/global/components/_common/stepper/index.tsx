@@ -5,6 +5,7 @@ import { As, PolymorphicComponent } from "../../../types";
 import { PrimitiveDivProps } from "../../../types/primitive";
 import { _CN } from "../../../utils/cn";
 import { StepperContext, StepRecord, StepStatus, useStepper } from "./context";
+import { Button } from "../button";
 
 type StepperType = {
   children?: JSX.Element;
@@ -130,8 +131,9 @@ const StepperItem = (props: StepperItemProps) => {
       class={_CN("flex items-center", ctx.orientation() === "vertical" ? "flex-row w-full" : "flex-col", props?.style)}
       {...rest}>
       <div class={_CN("flex items-center gap-2", ctx.orientation() === "vertical" ? "flex-row" : "flex-col")}>
-        <button
-          type="button"
+        <Button
+          variant="unstyled"
+          size="none"
           class={circleClass()}
           onClick={() => {
             if (status() === "completed") ctx.setActiveStep(props.value);
@@ -143,7 +145,7 @@ const StepperItem = (props: StepperItemProps) => {
               <path d="M2 7l3.5 3.5L12 3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </Show>
-        </button>
+        </Button>
 
         <Show when={props.label}>
           <span
@@ -239,30 +241,33 @@ const StepperNav = (props: StepperNavProps) => {
   return (
     <Dynamic component={props?.as || "div"} ref={props?.ref} class={_CN("flex items-center justify-between mt-6", props?.style)} {...rest}>
       <Show when={!isFirst()} fallback={<div />}>
-        <button
-          type="button"
+        <Button
+          variant="unstyled"
+          size="none"
           onClick={goPrev}
           class="cursor-pointer px-4 py-1.5 rounded text-sm border border-gray-300 text-gray-600 hover:bg-gray-100 transition-colors">
           {props?.prevLabel || "← Prev"}
-        </button>
+        </Button>
       </Show>
 
       <Show
         when={!isLast()}
         fallback={
-          <button
-            type="button"
+          <Button
+            variant="unstyled"
+            size="none"
             onClick={() => ctx.onSave?.()}
             class="cursor-pointer px-4 py-1.5 rounded text-sm bg-[#7B1509] text-white hover:bg-[#5e1007] transition-colors">
             {props?.saveLabel || "Save"}
-          </button>
+          </Button>
         }>
-        <button
-          type="button"
+        <Button
+          variant="unstyled"
+          size="none"
           onClick={goNext}
           class="cursor-pointer px-4 py-1.5 rounded text-sm bg-[#7B1509] text-white hover:bg-[#5e1007] transition-colors">
           {props?.nextLabel || "Next →"}
-        </button>
+        </Button>
       </Show>
     </Dynamic>
   );

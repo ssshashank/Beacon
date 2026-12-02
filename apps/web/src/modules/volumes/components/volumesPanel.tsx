@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
-import { listVolumesQuery } from "../queries";
+import { revalidate, useLocation, useNavigate } from "@solidjs/router";
+import { inspectVolumeByNameQuery, listVolumesQuery } from "../queries";
 import VolumesAPI from "../api";
 import EventStream from "../../events/stream";
 import { createBGColorGenerator } from "../../../global/reactivity/createBgColor";
@@ -13,7 +13,7 @@ import type { VolumeDTO } from "../types";
 import { formatBytes, formatTimeAgoString } from "../mapper";
 import allContainersSvg from "~/assets/_svgs/allContainers.svg";
 import activeContainersSvg from "~/assets/_svgs/activeContainers.svg";
-import { isSidebarRouteActive } from "../../../global/utils/route";
+import { isSidebarRouteActive, redirectIfViewingDeletedResource } from "../../../global/utils/route";
 import { listContainersQuery } from "../../containers/queries";
 import {
   SidebarPanelHeader,
@@ -106,50 +106,53 @@ function VolumeList(props: {
 }
 
 export default function VolumesSidebarPanel(props: any) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const rawVolumes = createMemo(() => listVolumesQuery() ?? []);
   const rawContainers = createMemo(() => listContainersQuery() ?? []);
   const [deletedNames, setDeletedNames] = createSignal<Record<string, boolean>>({});
   const [loadingVolumeNames, setLoadingVolumeNames] = createSignal<Record<string, boolean>>({});
 
-  // Real-time synchronization via Docker SSE Events
+  const handleVolumesDeleted = (names: string[]) => {
+    if (names.length === 0) return;
+
+    setDeletedNames((prev) => {
+      const next = { ...prev };
+      for (const name of names) {
+        next[name] = true;
+      }
+      return next;
+    });
+    revalidate(listVolumesQuery.key);
+
+    redirectIfViewingDeletedResource({
+      pathname: location.pathname,
+      baseRoute: "/volumes",
+      deletedIds: names,
+      revalidateInspect: (activeId) => revalidate(inspectVolumeByNameQuery.keyFor(activeId)),
+      navigate,
+      exactOnly: true,
+    });
+  };
+
+  // Real-time synchronization via shared Docker SSE stream
   createEffect(
     () => true,
-    () => {
-      let isDisposed = false;
-      const es = EventStream.streamDockerEvents();
+    () =>
+      EventStream.subscribeDockerEvents((data) => {
+        const type = (data.Type || data.type || "").toLowerCase();
+        if (type && type !== "volume") return;
 
-      es.onmessage = (event) => {
-        if (isDisposed || !event?.data) return;
-        try {
-          const data = JSON.parse(event.data);
-          const type = (data.Type || data.type || "").toLowerCase();
-          if (type && type !== "volume") return;
+        const action = (data.Action || data.status || "").toLowerCase();
+        const volumeName = data.Actor?.Attributes?.volume || data.Actor?.ID || data.id || "";
+        if (!volumeName) return;
 
-          const action = (data.Action || data.status || "").toLowerCase();
-          const volumeName = data.Actor?.Attributes?.volume || data.Actor?.ID || data.id || "";
-          if (!volumeName) return;
+        setLoadingVolumeNames((prev) => ({ ...prev, [volumeName]: false }));
 
-          setLoadingVolumeNames((prev) => ({ ...prev, [volumeName]: false }));
-
-          if (action === "destroy" || action === "delete") {
-            setDeletedNames((prev) => ({ ...prev, [volumeName]: true }));
-          }
-        } catch (err) {
-          console.error("Error processing docker volume event:", err);
+        if (action === "destroy" || action === "delete") {
+          handleVolumesDeleted([volumeName]);
         }
-      };
-
-      es.onerror = () => {
-        es.close();
-      };
-
-      return () => {
-        isDisposed = true;
-        es.onmessage = null;
-        es.onerror = null;
-        es.close();
-      };
-    }
+      })
   );
 
   // Set of volume names referenced by containers
@@ -211,7 +214,7 @@ export default function VolumesSidebarPanel(props: any) {
       setLoadingVolumeNames((prev) => ({ ...prev, [name]: true }));
       try {
         await VolumesAPI.deleteVolumeByName(name);
-        setDeletedNames((prev) => ({ ...prev, [name]: true }));
+        handleVolumesDeleted([name]);
       } catch (err) {
         console.error("Failed to delete volume:", err);
         alert(`Failed to delete volume "${name}". Make sure it is not in use by any container.`);

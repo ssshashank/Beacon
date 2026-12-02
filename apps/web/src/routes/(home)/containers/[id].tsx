@@ -1,9 +1,10 @@
 import { createMemo, lazy, Loading, Show } from "solid-js";
 import { useLocation, useParams } from "@solidjs/router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../global/components/_common/tabs";
-import { CopyIcon } from "../../../global/components/_icons/copy";
 import { StatusDot } from "../../../global/components/_common/statusDot";
-import Tooltip from "../../../global/components/_common/tooltip";
+import { Copyable } from "../../../global/components/_common/copyable";
+import { NotFoundState } from "../../../global/components/_common/emptyState";
+import { ContainerIcon } from "../../../global/components/_icons/container";
 import { inspectContainerByIDQuery } from "../../../modules/containers/queries";
 import { ContainerStatus } from "../../../modules/containers/constant";
 import ContainerNotFound from "../../../modules/containers/components/notFound";
@@ -21,7 +22,18 @@ export default function ContainerByIDScreen() {
   const container = createMemo(() => inspectContainerByIDQuery(params?.id ?? ""));
 
   return (
-    <main class='w-full h-full p-2 flex flex-col'>
+    <Show
+      when={container()}
+      fallback={
+        <NotFoundState
+          icon={<ContainerIcon size={44} color="#525252" />}
+          title="Container Not Found"
+          message="The requested container ID does not exist or may have been deleted."
+          actionLabel="Back to Containers"
+          actionTo="/containers"
+        />
+      }>
+      <main class='w-full h-full p-2 flex flex-col'>
       <div class='border-b-[0.03px] border-neutral-700 pb-2 shrink-0'>
         <div>
           <div class='flex items-center justify-start gap-3'>
@@ -34,14 +46,15 @@ export default function ContainerByIDScreen() {
               <span class="text-gray-500">
                 {container()?.image?.name}
               </span>
-              <div class='flex items-center justify-start gap-3 cursor-pointer'>
-                <span class='text-xs text-gray-600'>
-                  {container()?.id}
-                </span>
-                <Tooltip as="span" title="copy">
-                  <CopyIcon size={16} color="gray" />
-                </Tooltip>
-              </div>
+              <Copyable
+                value={container()?.id}
+                iconPosition="end"
+                iconSize={16}
+                showOnHover={false}
+                copyOnRowClick={true}
+                class="gap-3"
+                textClass="text-xs text-gray-600"
+              />
             </div>
           </div>
         </div>
@@ -139,6 +152,7 @@ export default function ContainerByIDScreen() {
           </Tabs>
         </div>
       </div>
-    </main>
+      </main>
+    </Show>
   );
 }

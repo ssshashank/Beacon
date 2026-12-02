@@ -42,4 +42,40 @@ const CardImage = (props: CardImageProps) => {
   return <img class={_CN("w-6 h-6 flex items-center justify-center rounded-md cursor-pointer", props?.style)} {...rest} />;
 };
 
-export { Card, CardSubtitle, CardImage };
+export interface SectionCardProps {
+  icon?: JSX.Element;
+  title: string;
+  headerAction?: JSX.Element;
+  divided?: boolean;
+  class?: string;
+  bodyClass?: string;
+  children?: JSX.Element;
+}
+
+/**
+ * Reusable dark info-section card with an icon + title header and optional divider.
+ */
+const SectionCard = (props: SectionCardProps) => {
+  const isDivided = () => props.divided ?? true;
+
+  return (
+    <div class={_CN("h-fit rounded bg-[#151619] p-3 min-w-0", props.class)}>
+      <div
+        class={_CN(
+          "flex items-center justify-between gap-3",
+          isDivided() && "border-b-[0.03px] pb-3 border-neutral-700"
+        )}>
+        <div class="flex items-center justify-start gap-3">
+          {props.icon}
+          <span class="text-md font-medium">{props.title}</span>
+        </div>
+        {props.headerAction}
+      </div>
+      <div class={_CN("text-gray-200", isDivided() ? "pt-2" : "", props.bodyClass)}>
+        {props.children}
+      </div>
+    </div>
+  );
+};
+
+export { Card, CardSubtitle, CardImage, SectionCard };

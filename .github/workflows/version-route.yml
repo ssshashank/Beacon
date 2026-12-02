@@ -1,0 +1,65 @@
+name: Route v2 Features to _v0.2.0
+
+on:
+  push:
+    branches:
+      - 'feat/v2-*'
+      - 'fix/v2-*'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  backend:
+    name: Backend CI
+    uses: ./.github/workflows/backend.yml
+
+  frontend:
+    name: Frontend CI
+    uses: ./.github/workflows/frontend.yml
+
+  merge-to-v2:
+    name: Auto-Merge to _v0.2.0
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Checking out the code..."
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify Target Branch Exists
+        run: |
+          echo "Verifying that target branch exists or not..."
+          if ! git show-ref --verify --quiet "refs/remotes/origin/_v0.2.0";then
+            echo "Error: Target Branch '_v0.2.0' does not exist!"
+            exit 1
+          fi
+
+      - name: Create & Auto-Merge PR into _v0.2.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "Creating and auto merging the PR into target branch..."
+          SOURCE_BRANCH="${GITHUB_REF#refs/heads/}"
+          TARGET_BRANCH="_v0.2.0"
+
+          if [ "$COMMIT_COUNT" -eq 0 ]; then
+            echo "No commits between $TARGET_BRANCH and $SOURCE_BRANCH — skipping PR creation/merge."
+            exit 0
+          fi
+
+          EXISTING_PR=$(gh pr list --head "$SOURCE_BRANCH" --base "$TARGET_BRANCH" --json number -q '.[0].number')
+
+          if [ -z "$EXISTING_PR" ]; then
+            PR_URL=$(gh pr create \
+              --base "$TARGET_BRANCH" \
+              --head "$SOURCE_BRANCH" \
+              --title "feat(_v0.2.0): merge $SOURCE_BRANCH" \
+              --body "Automated merge into _v0.2.0 after Rust and Bun CI checks passed.")
+            gh pr merge "$PR_URL" --merge
+          else
+            gh pr merge "$EXISTING_PR" --merge
+          fi

@@ -4,6 +4,8 @@ import { ChevronRightIcon } from "../../../global/components/_icons/chevronRight
 import { ChevronDownIcon } from "../../../global/components/_icons/chevronDown";
 import { FolderIcon } from "../../../global/components/_icons/folder";
 import { FileIcon } from "../../../global/components/_icons/file";
+import { SectionCard } from "../../../global/components/_common/card";
+import { Spinner } from "../../../global/components/_common/spinner";
 import { CopyIcon } from "../../../global/components/_icons/copy";
 import { EyeIcon } from "../../../global/components/_icons/eye";
 import ExecAPI from "../../exec/api";
@@ -351,9 +353,7 @@ function FileTreeRow(props: FileTreeRowProps) {
               fallback={<span class="w-3.5 inline-block" />}>
               <Show
                 when={!isLoading()}
-                fallback={
-                  <span class="w-2.5 h-2.5 border border-neutral-500 border-t-transparent rounded-full animate-spin inline-block" />
-                }>
+                fallback={<Spinner size={10} />}>
                 {isExpanded() ? (
                   <ChevronDownIcon size={12} color="#9ca3af" />
                 ) : (
@@ -748,6 +748,11 @@ export default function ContainerFiles(props: any) {
 
   return (
     <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto">
+      <div class="p-1">
+        <SectionCard
+          icon={<FilesIcon size={14} color="#FED703" />}
+          title="Files"
+          bodyClass="pt-0">
       <div class={["p-1", { "h-full": isPreviewMode() }]}>
         <div
           class={[
@@ -844,7 +849,7 @@ export default function ContainerFiles(props: any) {
               </Show>
             </Show>
           </Show>
-        </div>
+        </SectionCard>
       </div>
     </div>
   );
