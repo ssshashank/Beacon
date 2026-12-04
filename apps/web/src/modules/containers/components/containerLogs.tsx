@@ -3,19 +3,33 @@ import ContainerStream from "../stream";
 import { ContainerLogsDTO } from "../types";
 import { Button } from "../../../global/components/_common/button";
 
+export type LogTimestampMode = "local" | "actual";
+
 type LogLevel = "error" | "warn" | "notice" | "info" | "default";
 
 interface ParsedLogLine {
   stream: string;
-  timestamp: string;
+  rawTimestamp: string;
   message: string;
   level: LogLevel;
 }
 
-function formatTimestamp(isoStr: string): string {
+export function formatLogTimestamp(isoStr: string, mode: LogTimestampMode = "local"): string {
+  if (!isoStr) return "";
   try {
     const d = new Date(isoStr);
     if (isNaN(d.getTime())) return "";
+
+    if (mode === "actual") {
+      // Preserve the exact date/time components emitted in the container log without local conversion
+      const match = isoStr.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/);
+      if (match) {
+        return `${match[3]}/${match[2]}/${match[1]} ${match[4]}:${match[5]}:${match[6]}`;
+      }
+      const pad = (n: number) => n.toString().padStart(2, "0");
+      return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+    }
+
     const pad = (n: number) => n.toString().padStart(2, "0");
     const day = pad(d.getDate());
     const month = pad(d.getMonth() + 1);
@@ -61,25 +75,25 @@ function getLogLevel(message: string, stream: string): LogLevel {
   return "default";
 }
 
-function parseLogLine(raw: string, stream: string): ParsedLogLine {
+export function parseLogLine(raw: string, stream: string): ParsedLogLine {
   // Docker logs RFC3339 timestamp: e.g. 2026-11-20T07:49:29.212140000Z
-  const rfcMatch = raw.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)\s+(.*)$/);
-  let timestamp = "";
+  const rfcMatch = raw.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)\s+(.*)$/);
+  let rawTimestamp = "";
   let message = raw;
 
   if (rfcMatch) {
-    timestamp = formatTimestamp(rfcMatch[1]);
+    rawTimestamp = rfcMatch[1];
     message = rfcMatch[2];
   } else {
     // If the message itself starts with an ISO/app timestamp
-    const logDateMatch = raw.match(/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:\d{2})?)/);
+    const logDateMatch = raw.match(/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)/);
     if (logDateMatch) {
-      timestamp = formatTimestamp(logDateMatch[1]);
+      rawTimestamp = logDateMatch[1];
     }
   }
 
   const level = getLogLevel(message, stream);
-  return { stream, timestamp, message, level };
+  return { stream, rawTimestamp, message, level };
 }
 
 function getBarColor(level: LogLevel): string {
@@ -112,7 +126,7 @@ function getTextColor(level: LogLevel): string {
   }
 }
 
-export default function ContainerLogs(props: any) {
+export default function ContainerLogs(props: { params?: { id?: string }; timestampMode?: LogTimestampMode }) {
   const [logs, setLogs] = createSignal<ContainerLogsDTO[]>([]);
   const [isAtBottom, setIsAtBottom] = createSignal(true);
   let containerRef: HTMLDivElement | any = undefined;
@@ -131,7 +145,7 @@ export default function ContainerLogs(props: any) {
   };
 
   createEffect(
-    () => props.params?.id,
+    () => props.params?.id ?? "",
     (id: string) => {
       if (!id) return;
 
@@ -215,8 +229,11 @@ export default function ContainerLogs(props: any) {
                   >
                     {(parsed.stream || "stdout").toUpperCase()}
                   </span>
-                  <span class="text-neutral-500 tabular-nums">
-                    {parsed.timestamp}
+                  <span
+                    class="text-neutral-500 tabular-nums"
+                    title={parsed.rawTimestamp || undefined}
+                  >
+                    {formatLogTimestamp(parsed.rawTimestamp, props.timestampMode ?? "local")}
                   </span>
                 </div>
 
