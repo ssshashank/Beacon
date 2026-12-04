@@ -1,10 +1,10 @@
-name: Route v2 Features to _v0.2.0
+name: Route Version Features
 
 on:
   push:
     branches:
-      - 'feat/v2-*'
-      - 'fix/v2-*'
+      - 'feat/v[0-9]*-*'
+      - 'fix/v[0-9]*-*'
 
 permissions:
   contents: write
@@ -19,8 +19,8 @@ jobs:
     name: Frontend CI
     uses: ./.github/workflows/frontend.yml
 
-  merge-to-v2:
-    name: Auto-Merge to _v0.2.0
+  merge-to-respective-version:
+    name: Auto-Merge to respective version
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     steps:
@@ -30,35 +30,41 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify Target Branch Exists
-        run: |
-          echo "Verifying that target branch exists or not..."
-          if ! git show-ref --verify --quiet "refs/remotes/origin/_v0.2.0";then
-            echo "Error: Target Branch '_v0.2.0' does not exist!"
-            exit 1
-          fi
-
-      - name: Create & Auto-Merge PR into _v0.2.0
+      - name: Resolve Target Branch & Auto-Merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "Creating and auto merging the PR into target branch..."
           SOURCE_BRANCH="${GITHUB_REF#refs/heads/}"
-          TARGET_BRANCH="_v0.2.0"
 
-          if [ "$COMMIT_COUNT" -eq 0 ]; then
-            echo "No commits between $TARGET_BRANCH and $SOURCE_BRANCH — skipping PR creation/merge."
-            exit 0
+          # Extract version number from feat/v3-xyz or fix/v3-xyz -> "3"
+          VERSION_NUM=$(echo "$SOURCE_BRANCH" | sed -E 's/^(feat|fix)\/v([0-9]+)-.*/\2/')
+          TARGET_BRANCH="_v0.${VERSION_NUM}.0"
+
+          echo "Source: $SOURCE_BRANCH -> Target: $TARGET_BRANCH"
+
+          # Verify target branch exists on remote
+          if ! git show-ref --verify --quiet "refs/remotes/origin/$TARGET_BRANCH"; then
+            echo "Error: Target Branch '$TARGET_BRANCH' does not exist on origin!"
+            exit 1
           fi
 
-          EXISTING_PR=$(gh pr list --head "$SOURCE_BRANCH" --base "$TARGET_BRANCH" --json number -q '.[0].number')
+          COMMIT_COUNT=$(git rev-list --count "origin/$TARGET_BRANCH..$GITHUB_SHA")
+            if [ "$COMMIT_COUNT" -eq 0 ]; then
+              echo "No commits between $TARGET_BRANCH and $SOURCE_BRANCH — skipping PR
+                creation/merge."
+              exit 0
+            fi
+
+          EXISTING_PR=$(gh pr list --head "$SOURCE_BRANCH" --base "$TARGET_BRANCH" --state open
+            --json number -q '.[0].number')
 
           if [ -z "$EXISTING_PR" ]; then
             PR_URL=$(gh pr create \
               --base "$TARGET_BRANCH" \
               --head "$SOURCE_BRANCH" \
-              --title "feat(_v0.2.0): merge $SOURCE_BRANCH" \
-              --body "Automated merge into _v0.2.0 after Rust and Bun CI checks passed.")
+              --title "feat($TARGET_BRANCH): merge $SOURCE_BRANCH" \
+              --body "Automated merge into $TARGET_BRANCH after Rust and Bun CI checks
+                  passed.")
             gh pr merge "$PR_URL" --merge
           else
             gh pr merge "$EXISTING_PR" --merge
