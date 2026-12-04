@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { JSX } from "@solidjs/web/jsx-runtime";
+import { Button } from "../button";
 import { Spinner } from "../spinner";
 
 export interface SidebarPanelHeaderProps {
@@ -74,19 +75,18 @@ export function SidebarActionButton(props: SidebarActionButtonProps) {
         <div class="p-1 flex items-center justify-center">
           <Spinner size={13} />
         </div>
-      }
-    >
-      <button
-        type="button"
+      }>
+      <Button
+        variant="ghost"
+        size="icon"
         title={props.title}
         disabled={isDisabled()}
-        onClick={(e) => !isDisabled() && props.onClick?.(e)}
-        class={`p-1 rounded text-neutral-400 ${variantClass()} hover:bg-neutral-800 transition-colors cursor-pointer ${
-          isDisabled() ? "opacity-30 cursor-not-allowed pointer-events-none" : ""
-        }`}
-      >
+        onClick={(e: MouseEvent) => !isDisabled() && props.onClick?.(e)}
+        class={`${variantClass()} ${
+          isDisabled() ? "opacity-30 pointer-events-none" : ""
+        }`}>
         {props.children}
-      </button>
+      </Button>
     </Show>
   );
 }
@@ -107,43 +107,37 @@ export function SidebarListItem(props: SidebarListItemProps) {
   return (
     <li
       onClick={() => props.onClick?.()}
-      class={`p-1 cursor-pointer group/row ${!props.isLast ? "border-b-[0.03px] border-neutral-800" : ""}`}
-    >
+      class={`p-1 cursor-pointer group/row ${!props.isLast ? "border-b-[0.03px] border-neutral-800" : ""}`}>
       <div
         class={`p-2 rounded-md flex items-center justify-between gap-2 ${
           props.isActive ? "bg-[#3B3B3B80]" : "hover:bg-neutral-900/60"
-        }`}
-      >
+        }`}>
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <div
             class="h-8 w-8 rounded flex items-center justify-center shrink-0 transition-opacity"
             style={{
               color: props.color,
               opacity: props.dimmed ? "0.45" : "1",
-            }}
-          >
+            }}>
             {props.icon}
           </div>
           <div class="min-w-0 flex-1">
             <p
               class={`text-sm truncate transition-colors ${
                 props.dimmed ? "text-neutral-400" : "text-white"
-              }`}
-            >
+              }`}>
               {props.title}
             </p>
             <Show when={props.subtitle}>
               <p
                 class={`truncate text-xs transition-colors ${
                   props.dimmed ? "text-neutral-600" : "text-gray-500"
-                }`}
-              >
+                }`}>
                 {props.subtitle}
               </p>
             </Show>
           </div>
         </div>
-
         <Show when={props.actions}>
           <div class="flex items-center gap-1 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
             {props.actions}

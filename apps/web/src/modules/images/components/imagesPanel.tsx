@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
-import { listImagesQuery } from "../queries";
+import { revalidate, useLocation, useNavigate } from "@solidjs/router";
+import { inspectImageByIDQuery, listImagesQuery } from "../queries";
 import ImagesAPI from "../api";
 import EventStream from "../../events/stream";
 import { createBGColorGenerator } from "../../../global/reactivity/createBgColor";
@@ -13,7 +13,7 @@ import type { ImageDTO } from "../types";
 import { formatBytes } from "../mapper";
 import allContainersSvg from "~/assets/_svgs/allContainers.svg";
 import activeContainersSvg from "~/assets/_svgs/activeContainers.svg";
-import { isSidebarRouteActive } from "../../../global/utils/route";
+import { isSidebarRouteActive, redirectIfViewingDeletedResource } from "../../../global/utils/route";
 import { listContainersQuery } from "../../containers/queries";
 import {
   SidebarPanelHeader,
@@ -98,50 +98,52 @@ function ImageList(props: {
 }
 
 export default function ImagesSidebarPanel(props: any) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const rawImages = createMemo(() => listImagesQuery() ?? []);
   const rawContainers = createMemo(() => listContainersQuery() ?? []);
   const [deletedIds, setDeletedIds] = createSignal<Record<string, boolean>>({});
   const [loadingImageIds, setLoadingImageIds] = createSignal<Record<string, boolean>>({});
 
-  // Real-time synchronization via Docker SSE Events
+  const handleImagesDeleted = (ids: string[]) => {
+    if (ids.length === 0) return;
+
+    setDeletedIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        next[id] = true;
+      }
+      return next;
+    });
+    revalidate(listImagesQuery.key);
+
+    redirectIfViewingDeletedResource({
+      pathname: location.pathname,
+      baseRoute: "/images",
+      deletedIds: ids,
+      revalidateInspect: (activeId) => revalidate(inspectImageByIDQuery.keyFor(activeId)),
+      navigate,
+    });
+  };
+
+  // Real-time synchronization via shared Docker SSE stream
   createEffect(
     () => true,
-    () => {
-      let isDisposed = false;
-      const es = EventStream.streamDockerEvents();
+    () =>
+      EventStream.subscribeDockerEvents((data) => {
+        const type = (data.Type || data.type || "").toLowerCase();
+        if (type && type !== "image") return;
 
-      es.onmessage = (event) => {
-        if (isDisposed || !event?.data) return;
-        try {
-          const data = JSON.parse(event.data);
-          const type = (data.Type || data.type || "").toLowerCase();
-          if (type && type !== "image") return;
+        const action = (data.Action || data.status || "").toLowerCase();
+        const imageId = data.id || data.Actor?.ID || "";
+        if (!imageId) return;
 
-          const action = (data.Action || data.status || "").toLowerCase();
-          const imageId = data.id || data.Actor?.ID || "";
-          if (!imageId) return;
+        setLoadingImageIds((prev) => ({ ...prev, [imageId]: false }));
 
-          setLoadingImageIds((prev) => ({ ...prev, [imageId]: false }));
-
-          if (action === "delete" || action === "untag") {
-            setDeletedIds((prev) => ({ ...prev, [imageId]: true }));
-          }
-        } catch (err) {
-          console.error("Error processing docker event:", err);
+        if (action === "delete" || action === "untag") {
+          handleImagesDeleted([imageId]);
         }
-      };
-
-      es.onerror = () => {
-        es.close();
-      };
-
-      return () => {
-        isDisposed = true;
-        es.onmessage = null;
-        es.onerror = null;
-        es.close();
-      };
-    }
+      })
   );
 
   // Set of images currently referenced by containers
@@ -198,7 +200,7 @@ export default function ImagesSidebarPanel(props: any) {
       setLoadingImageIds((prev) => ({ ...prev, [id]: true }));
       try {
         await ImagesAPI.deleteImage(id);
-        setDeletedIds((prev) => ({ ...prev, [id]: true }));
+        handleImagesDeleted([id]);
       } catch (err) {
         console.error("Failed to delete image:", err);
       } finally {

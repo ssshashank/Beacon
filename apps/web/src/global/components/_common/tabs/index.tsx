@@ -5,6 +5,7 @@ import { ParentComponent, omit, createSignal, createEffect, onSettled, Show } fr
 import { Dynamic } from "@solidjs/web";
 import { JSX } from "@solidjs/web/jsx-runtime";
 import { TabsContext, TabRecord, useTabs } from "./context";
+import { Button } from "../button";
 
 type TabsType = {
   children?: JSX.Element;
@@ -255,29 +256,33 @@ const TabsNav = (props: TabsNavProps) => {
   return (
     <Dynamic component={props?.as || "div"} ref={props?.ref} class={_CN("flex items-center justify-between mt-4", props?.style)} {...rest}>
       <Show when={!isFirst()} fallback={<div />}>
-        <button
-          type="button"
+        <Button
+          variant="unstyled"
+          size="none"
           onClick={goPrev}
           class="cursor-pointer px-4 py-1.5 rounded text-sm border border-gray-300 text-gray-600 hover:bg-gray-100 transition-colors">
           {props?.prevLabel || "← Prev"}
-        </button>
+        </Button>
       </Show>
       <Show
         when={!isLast()}
         fallback={
-          <button
+          <Button
+            variant="unstyled"
+            size="none"
             type="submit"
             onClick={props?.onSave}
             class="cursor-pointer px-4 py-1.5 rounded text-sm bg-[#FF5200] text-white hover:bg-[#FF520090] transition-colors">
             {props?.saveLabel || "Save"}
-          </button>
+          </Button>
         }>
-        <button
-          type="button"
+        <Button
+          variant="unstyled"
+          size="none"
           onClick={goNext}
           class="cursor-pointer px-4 py-1.5 rounded text-sm bg-[#FF5200] text-white hover:bg-[#FF520090] transition-colors">
           {props?.nextLabel || "Next →"}
-        </button>
+        </Button>
       </Show>
     </Dynamic>
   );

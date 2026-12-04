@@ -310,4 +310,73 @@
     pointer-events: none;
     z-index: 1000;
   }
+
+  /* Read-only PrismJS code preview palette (Tokyo Night inspired) */
+  .code-preview-prism .token.comment,
+  .code-preview-prism .token.prolog,
+  .code-preview-prism .token.doctype,
+  .code-preview-prism .token.cdata {
+    color: #565f89;
+    font-style: italic;
+  }
+
+  .code-preview-prism .token.punctuation {
+    color: #89ddff;
+  }
+
+  .code-preview-prism .token.property,
+  .code-preview-prism .token.tag,
+  .code-preview-prism .token.constant,
+  .code-preview-prism .token.symbol,
+  .code-preview-prism .token.deleted {
+    color: #f7768e;
+  }
+
+  .code-preview-prism .token.boolean,
+  .code-preview-prism .token.number {
+    color: #ff9e64;
+  }
+
+  .code-preview-prism .token.selector,
+  .code-preview-prism .token.attr-name,
+  .code-preview-prism .token.string,
+  .code-preview-prism .token.char,
+  .code-preview-prism .token.builtin,
+  .code-preview-prism .token.inserted {
+    color: #9ece6a;
+  }
+
+  .code-preview-prism .token.operator,
+  .code-preview-prism .token.entity,
+  .code-preview-prism .token.url,
+  .code-preview-prism .language-css .token.string,
+  .code-preview-prism .style .token.string,
+  .code-preview-prism .token.variable {
+    color: #89ddff;
+  }
+
+  .code-preview-prism .token.atrule,
+  .code-preview-prism .token.attr-value,
+  .code-preview-prism .token.function,
+  .code-preview-prism .token.class-name {
+    color: #7aa2f7;
+  }
+
+  .code-preview-prism .token.keyword {
+    color: #bb9af7;
+  }
+
+  .code-preview-prism .token.regex,
+  .code-preview-prism .token.important {
+    color: #e0af68;
+  }
+
+  .code-preview-prism .token.important,
+  .code-preview-prism .token.bold {
+    font-weight: 600;
+  }
+
+  .code-preview-prism .token.italic {
+    font-style: italic;
+  }
 }

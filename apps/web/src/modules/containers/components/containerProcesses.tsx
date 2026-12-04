@@ -1,6 +1,7 @@
 import { createMemo, For, Loading, Show } from "solid-js";
 import { getAllProcessRunningInContainerQuery } from "../queries";
 import { CPUIcons } from "../../../global/components/_icons/cpu";
+import { SectionCard } from "../../../global/components/_common/card";
 
 export default function ContainerProcesses(props: any) {
   const { params } = props;
@@ -9,11 +10,10 @@ export default function ContainerProcesses(props: any) {
   return (
     <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto">
       <div class="p-1">
-        <div class="h-fit rounded bg-[#151619] p-3">
-          <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-            <CPUIcons size={14} color="#3277f8" />
-            <span class="text-md font-medium">Processes</span>
-          </div>
+        <SectionCard
+          icon={<CPUIcons size={14} color="#3277f8" />}
+          title="Processes"
+          bodyClass="pt-0">
           <Loading
             fallback={
               <p class="text-sm text-gray-500 py-4 text-center">Loading processes...</p>
@@ -57,7 +57,7 @@ export default function ContainerProcesses(props: any) {
               </div>
             </Show>
           </Loading>
-        </div>
+        </SectionCard>
       </div>
     </div>
   );

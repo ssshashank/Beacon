@@ -2,9 +2,8 @@ import type { ComposeDTO, ContainerDetailDTO } from "./types";
 
 export const formatContainerData = (containers: ContainerDetailDTO[]): ComposeDTO[] => {
   const composeMap = new Map<string, ComposeDTO>();
-
   for (const d of containers ?? []) {
-    const project = d?.label?.["com.docker.compose.project"] || d?.label?.["org.opencontainers.image.title"];
+    const project = d?.label?.["com.docker.compose.project"] || d?.label?.["org.opencontainers.image.title"] || d?.name?.replace("/","");
     if (!project) continue;
 
     if (!composeMap.has(project)) {

@@ -5,6 +5,7 @@ import { TagsIcon } from "../../../global/components/_icons/tag";
 import { FolderIcon } from "../../../global/components/_icons/folder";
 import { EjectIcon } from "../../../global/components/_icons/eject";
 import { LayersIcon } from "../../../global/components/_icons/layers";
+import { SectionCard } from "../../../global/components/_common/card";
 import { truncateLabel } from "../../containers/mapper";
 import { formatBytes, formatVolumeCreatedAt } from "../mapper";
 import { listContainersQuery } from "../../containers/queries";
@@ -18,12 +19,7 @@ function VolumeAbout(props: {
   refCount: () => string;
 }) {
   return (
-    <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-      <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-        <InfoIcons size={14} color="#3277f8" />
-        <span class="text-md font-medium">About</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<InfoIcons size={14} color="#3277f8" />} title="About">
         <div class="flex items-center justify-between py-1">
           <span class="text-gray-400">Name:</span>
           <span class="font-mono text-neutral-200 truncate max-w-[280px]" title={props.name()}>
@@ -54,25 +50,18 @@ function VolumeAbout(props: {
             <span>{props.refCount()}</span>
           </div>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 
 function VolumeMountpoint(props: { mountpoint: () => string }) {
   return (
     <Show when={props.mountpoint()}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <FolderIcon size={14} color="#f59e0b" />
-          <span class="text-md font-medium">Mountpoint</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<FolderIcon size={14} color="#f59e0b" />} title="Mountpoint">
           <div class="py-1 font-mono text-xs sm:text-sm text-neutral-300 break-all select-all">
             {props.mountpoint()}
           </div>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -82,12 +71,7 @@ function VolumeUsedBy(props: { containers: () => Array<{ id: string; name: strin
 
   return (
     <Show when={props.containers().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <EjectIcon size={14} color="#EB3362" />
-          <span class="text-md font-medium">Used By</span>
-        </div>
-        <div class="text-gray-200 pt-2 space-y-1">
+      <SectionCard icon={<EjectIcon size={14} color="#EB3362" />} title="Used By" bodyClass="space-y-1">
           <For each={props.containers()}>
             {(c) => (
               <div
@@ -111,8 +95,7 @@ function VolumeUsedBy(props: { containers: () => Array<{ id: string; name: strin
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
@@ -122,12 +105,7 @@ function VolumeOptions(props: { options: () => Record<string, string> }) {
 
   return (
     <Show when={optionsList().length > 0}>
-      <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-        <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-          <LayersIcon size={14} color="#82f969" />
-          <span class="text-md font-medium">Driver Options</span>
-        </div>
-        <div class="text-gray-200 pt-2">
+      <SectionCard icon={<LayersIcon size={14} color="#82f969" />} title="Driver Options">
           <div class="grid grid-cols-2 gap-4 py-1 text-gray-400 font-medium">
             <span>Key</span>
             <span class="text-right">Value</span>
@@ -144,20 +122,14 @@ function VolumeOptions(props: { options: () => Record<string, string> }) {
               </div>
             )}
           </For>
-        </div>
-      </div>
+      </SectionCard>
     </Show>
   );
 }
 
 function VolumeLabels(props: { labelList: () => Array<[string, string]> }) {
   return (
-    <div class="h-fit rounded bg-[#151619] p-3 min-w-0">
-      <div class="flex items-center justify-start gap-3 border-b-[0.03px] pb-3 border-neutral-700">
-        <TagsIcon size={14} color="#f8ac29" />
-        <span class="text-md font-medium">Labels</span>
-      </div>
-      <div class="text-gray-200 pt-2">
+    <SectionCard icon={<TagsIcon size={14} color="#f8ac29" />} title="Labels">
         <Show
           when={props.labelList().length > 0}
           fallback={<p class="text-neutral-500 py-2 text-center text-sm">No labels found</p>}
@@ -179,8 +151,7 @@ function VolumeLabels(props: { labelList: () => Array<[string, string]> }) {
             )}
           </For>
         </Show>
-      </div>
-    </div>
+    </SectionCard>
   );
 }
 

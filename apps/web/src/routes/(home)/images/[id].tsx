@@ -1,9 +1,10 @@
-import { createMemo, createSignal, lazy, Loading } from "solid-js";
+import { createMemo, createSignal, lazy, Loading, Show } from "solid-js";
 import { useLocation, useParams } from "@solidjs/router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../global/components/_common/tabs";
-import { StatusDot } from "../../../global/components/_common/statusDot";
-import Tooltip from "../../../global/components/_common/tooltip";
-import { CopyIcon } from "../../../global/components/_icons/copy";
+import { Button } from "../../../global/components/_common/button";
+import { Copyable } from "../../../global/components/_common/copyable";
+import { NotFoundState } from "../../../global/components/_common/emptyState";
+import { LayersIcon } from "../../../global/components/_icons/layers";
 import { ExportIcon } from "../../../global/components/_icons/export";
 import { inspectImageByIDQuery } from "../../../modules/images/queries";
 import { createBGColorGenerator } from "../../../global/reactivity/createBgColor";
@@ -17,7 +18,6 @@ const LazyImageHistory = lazy(() => import("../../../modules/images/components/i
 export default function ImageByIDScreen() {
   const params = useParams();
   const location: any = useLocation();
-  const [copied, setCopied] = createSignal(false);
   const [exporting, setExporting] = createSignal(false);
 
   const decodedId = createMemo(() => decodeURIComponent(params?.id ?? ""));
@@ -48,18 +48,6 @@ export default function ImageByIDScreen() {
 
   const containers = createMemo(() => listContainersQuery() ?? []);
 
-  const handleCopyId = async () => {
-    const textToCopy = fullId();
-    if (!textToCopy) return;
-    try {
-      await navigator.clipboard.writeText(textToCopy);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error("Failed to copy:", err);
-    }
-  };
-
   const handleExport = async () => {
     const id = decodedId();
     if (!id) return;
@@ -75,45 +63,60 @@ export default function ImageByIDScreen() {
   };
 
   return (
-    <main class="w-full h-full p-2 flex flex-col">
+    <Show
+      when={inspectImage()}
+      fallback={
+        <NotFoundState
+          icon={<LayersIcon size={44} color="#525252" />}
+          title="Image Not Found"
+          message="The requested image ID does not exist or may have been deleted."
+          actionLabel="Back to Images"
+          actionTo="/images"
+        />
+      }>
+      <main class="w-full h-full p-2 flex flex-col min-w-0">
       {/* Header exactly like container/[id].tsx and Image 2 with Export on the top right */}
-      <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0">
+      <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0 min-w-0">
         <div>
-          <div class="flex items-center justify-between">
-            <div class="flex items-center justify-start gap-3">
-              <div>
-                <span style={{ color: titleColor() }} class="text-md">
+          <div class="flex items-center justify-between gap-3 min-w-0">
+            <div class="flex items-center justify-start gap-3 min-w-0 flex-1">
+              <div class="min-w-0 flex-1">
+                <span style={{ color: titleColor() }} class="text-md truncate block">
                   {imageName()}
                 </span>
-                <div class="flex items-center justify-start gap-3 cursor-pointer" onClick={handleCopyId}>
-                  <span class="text-xs text-gray-600">
-                    {subId()}
-                  </span>
-                  <Tooltip as="span" title={copied() ? "copied" : "copy"}>
-                    <CopyIcon size={16} color="gray" />
-                  </Tooltip>
-                </div>
+                <Copyable
+                  value={fullId()}
+                  display={subId()}
+                  iconPosition="end"
+                  iconSize={16}
+                  showOnHover={false}
+                  copyOnRowClick={true}
+                  class="gap-3"
+                  textClass="text-xs text-gray-600 truncate"
+                />
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={exporting()}
-                onClick={handleExport}
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#222326] hover:bg-neutral-800 text-neutral-300 hover:text-white border border-neutral-700/60 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50">
-                <ExportIcon size={14} />
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={exporting()}
+                onClick={handleExport}>
+                <Show when={!exporting()}>
+                  <ExportIcon size={14} />
+                </Show>
                 <span>{exporting() ? "Exporting..." : "Export"}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       </div>
 
       {/* Main Tabs Area */}
-      <div class="flex-1 min-h-0">
-        <div class="h-full flex flex-col">
+      <div class="flex-1 min-h-0 min-w-0">
+        <div class="h-full flex flex-col min-w-0">
           <Tabs defaultValue="info">
-            <div class="w-fit">
+            <div class="w-fit max-w-full overflow-x-auto">
               <TabsList style="mt-1 bg-[#0A0A0B] p-1 rounded-md gap-1 w-fit" indicatorStyle="bg-[#3B3B3B80]">
                 <TabsTrigger value="info" style="flex flex-row items-center justify-center gap-3 text-center">
                   <span>Info</span>
@@ -130,8 +133,8 @@ export default function ImageByIDScreen() {
               </TabsList>
             </div>
 
-            <div class="mt-2 w-full rounded-md flex-1 min-h-0">
-              <TabsContent value="info" class="h-full overflow-y-auto">
+            <div class="mt-2 w-full rounded-md flex-1 min-h-0 min-w-0">
+              <TabsContent value="info" class="h-full overflow-y-auto overflow-x-hidden min-w-0">
                 <Loading
                   fallback={
                     <div class="h-full flex items-center justify-center text-gray-500">
@@ -162,6 +165,7 @@ export default function ImageByIDScreen() {
           </Tabs>
         </div>
       </div>
-    </main>
+      </main>
+    </Show>
   );
 }

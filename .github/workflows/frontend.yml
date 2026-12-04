@@ -1,0 +1,39 @@
+name: Frontend(Bun + Solid2)
+
+on:
+  workflow_call:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  test:
+    name: Bun Install & Build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Checking out repository..."
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - run: echo "Setting up bun..."
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - run: echo "Installing clean dependencies..."
+      - name: Install Dependencies
+        run: |
+          cd apps/web
+          bun ci
+
+      - name: Run Tests
+        run: |
+          echo "Running test..."
+          cd apps/web
+          bun run test -- --run --passWithNoTests
+
+      - name: Build App
+        run: |
+          echo "Building the app..."
+          cd apps/web
+          bun run build

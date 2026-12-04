@@ -10,8 +10,14 @@ export const listContainersQuery = query(async (): Promise<ComposeDTO[]> => {
 }, "listContainers");
 
 export const inspectContainerByIDQuery = query(async (id: string): Promise<ContainerDetailDTO | null> => {
-  const response = await ContainerAPI.inspectContainerByID(id);
-  return (response?.responseBody as ApiResponse<ContainerDetailDTO>)?.body ?? null;
+  if (!id) return null;
+  try {
+    const response = await ContainerAPI.inspectContainerByID(id);
+    const body = (response?.responseBody as ApiResponse<ContainerDetailDTO>)?.body;
+    return body && body.id ? body : null;
+  } catch {
+    return null;
+  }
 }, 'inspectContainer');
 
 export const getAllProcessRunningInContainerQuery = query(async (id: string): Promise<ProcessDTO[]> => {
@@ -33,3 +39,23 @@ export const getContainerResourceUsageStatsQuery = query(async (id: string): Pro
   const response = await ContainerAPI.getContainersResoureceUsageStats(id);
   return response.responseBody;
 }, 'containerResourceUsageStats')
+
+export const startContainer= async (id: string): Promise<any> => {
+  const response = await ContainerAPI.startContainer(id);
+  return response.responseBody;
+};
+
+export const stopContainer = async (id: string): Promise<any> => {
+  const response = await ContainerAPI.stopContainer(id);
+  return response.responseBody;
+};
+
+export const restartContainer = async (id: string): Promise<any> => {
+  const response = await ContainerAPI.restartContainer(id);
+  return response.responseBody;
+};
+
+export const deleteContainer = async (id: string): Promise<any> => {
+  const response = await ContainerAPI.deleteContainer(id);
+  return response.responseBody;
+};
