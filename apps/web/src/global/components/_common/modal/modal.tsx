@@ -1,18 +1,24 @@
-import { createSignal, createEffect, omit, onSettled, ParentComponent, Show } from "solid-js";
+import { createEffect, createSignal, omit, ParentComponent, Show } from "solid-js";
 import { Dynamic, Portal } from "@solidjs/web";
 import { JSX } from "@solidjs/web/jsx-runtime";
-import { As, PolymorphicComponent } from "../../../types";
-import { PrimitiveButtonProps, PrimitiveDivProps, PrimitiveParagraphProps, PrimitiveSpanProps } from "../../../types/primitive";
+import { PolymorphicComponent } from "../../../types";
+import {
+  PrimitiveButtonProps,
+  PrimitiveDivProps,
+  PrimitiveParagraphProps,
+  PrimitiveSpanProps,
+} from "../../../types/primitive";
 import { _CN } from "../../../utils/cn";
+import Container from "../container";
 import { ModalContext, useModal } from "./context";
 
 type ModalType = {
   children?: JSX.Element;
-  open?: boolean; // control modal from parent
+  open?: boolean; // control modal from parents
   onOpenChange?: (val: boolean) => void;
 };
 
-const Modal: ParentComponent<ModalType> = (props) => {
+const ModalRoot: ParentComponent<ModalType> = (props) => {
   const [internalOpen, setInternalOpen] = createSignal<boolean>(false);
   const [trigger, setTrigger] = createSignal<HTMLElement>();
   const [content, setContent] = createSignal<HTMLElement>();
@@ -49,56 +55,48 @@ const Modal: ParentComponent<ModalType> = (props) => {
   );
 };
 
-interface ModalTriggerBaseProps extends PrimitiveButtonProps, As {
+interface ModalTriggerBaseProps extends PrimitiveButtonProps {
   children?: JSX.Element;
   ref?: (el: HTMLElement) => void;
   style?: string;
+  class?: string;
 }
 type ModalTriggerProps = PolymorphicComponent<ModalTriggerBaseProps, "button">;
 
 const ModalTrigger = (props: ModalTriggerProps) => {
-  const rest = omit(props, "as", "children", "ref", "style");
+  const rest = omit(props, "as", "children", "ref", "style", "class");
   const ctx = useModal();
-  let elRef: HTMLElement | undefined;
-
-  onSettled(() => {
-    if (elRef) ctx.setTrigger(elRef);
-  });
 
   return (
     <Dynamic
       component={props?.as || "button"}
-      class={_CN("", props?.style)}
+      class={_CN("", props?.style, props?.class)}
       ref={(el: HTMLElement) => {
-        elRef = el;
         props?.ref?.(el);
+        ctx?.setTrigger(el);
       }}
-      onClick={ctx.open}
+      onClick={ctx?.open}
       {...rest}>
       {props?.children}
     </Dynamic>
   );
 };
 
-interface ModalContentBaseProps extends PrimitiveDivProps, As {
+interface ModalBodyBaseProps extends PrimitiveDivProps {
   children?: JSX.Element;
   ref?: (el: HTMLElement) => void;
   style?: string;
+  class?: string;
   /** `center` (default) or `top` — top aligns modal below viewport top with margin */
   placement?: "center" | "top";
 }
-type ModalContentProps = PolymorphicComponent<ModalContentBaseProps, "div">;
+type ModalBodyProps = PolymorphicComponent<ModalBodyBaseProps, "div">;
 
-const ModalContent = (props: ModalContentProps) => {
-  const rest = omit(props, "as", "children", "ref", "style", "placement");
+const ModalBody = (props: ModalBodyProps) => {
+  const rest = omit(props, "as", "children", "ref", "style", "class", "placement");
   const ctx = useModal();
   const [visible, setVisible] = createSignal(false);
   const [mounted, setMounted] = createSignal(false);
-  let elRef: HTMLElement | undefined;
-
-  onSettled(() => {
-    if (elRef) ctx.setContent(elRef);
-  });
 
   const isTopPlacement = () => (props.placement ?? "center") === "top";
 
@@ -115,16 +113,19 @@ const ModalContent = (props: ModalContentProps) => {
           closed: "opacity-0 -translate-x-1/2 -translate-y-[48%] scale-95",
         };
 
+  // Closing waits for the 300 ms fade-out before unmounting. Reopening inside that window
+  // cancels the pending unmount so the modal stays mounted while open.
   createEffect(
     () => ctx.isOpen(),
     (open) => {
       if (open) {
         setMounted(true);
-        requestAnimationFrame(() => setVisible(true));
-      } else {
-        setVisible(false);
-        setTimeout(() => setMounted(false), 300);
+        const frame = requestAnimationFrame(() => setVisible(true));
+        return () => cancelAnimationFrame(frame);
       }
+      setVisible(false);
+      const unmountTimer = setTimeout(() => setMounted(false), 300);
+      return () => clearTimeout(unmountTimer);
     }
   );
 
@@ -141,17 +142,18 @@ const ModalContent = (props: ModalContentProps) => {
         />
         <Dynamic
           component={props?.as || "div"}
-          data-visible={visible()}
+          data-visible={visible() ? "true" : "false"}
           class={_CN(
             dialogLayoutClass().base,
             "z-50 transition-all duration-300 ease-out",
             visible() ? dialogLayoutClass().open : dialogLayoutClass().closed,
             "rounded-sm bg-gray-100 p-2",
-            props?.style
+            props?.style,
+            props?.class
           )}
           ref={(node: HTMLElement) => {
             props?.ref?.(node);
-            elRef = node;
+            ctx.setContent(node);
           }}
           {...rest}>
           {props?.children}
@@ -161,73 +163,95 @@ const ModalContent = (props: ModalContentProps) => {
   );
 };
 
-interface ModalActionButtonBaseProps extends PrimitiveButtonProps, As {
+interface ModalActionButtonBaseProps extends PrimitiveButtonProps {
   children?: JSX.Element;
   ref?: (el: HTMLElement) => void;
   style?: string;
+  class?: string;
 }
 type ModalActionButtonProps = PolymorphicComponent<ModalActionButtonBaseProps, "button">;
 
 const ModalActionButton = (props: ModalActionButtonProps) => {
-  const rest = omit(props, "as", "children", "ref", "style");
+  const rest = omit(props, "as", "children", "ref", "style", "class");
 
   return (
-    <Dynamic component={props?.as || "button"} ref={props?.ref} class={_CN("", props?.style)} {...rest}>
+    <Dynamic component={props?.as || "button"} ref={props?.ref} class={_CN("", props?.style, props?.class)} {...rest}>
       {props?.children}
     </Dynamic>
   );
 };
 
-interface ModalTitleBaseProps extends PrimitiveSpanProps, As {
+interface ModalTitleBaseProps extends PrimitiveSpanProps {
   children?: JSX.Element;
   ref?: (el: HTMLElement) => void;
   style?: string;
+  class?: string;
 }
 type ModalTitleProps = PolymorphicComponent<ModalTitleBaseProps, "span">;
 
 const ModalTitle = (props: ModalTitleProps) => {
-  const rest = omit(props, "as", "children", "ref", "style");
+  const rest = omit(props, "as", "children", "ref", "style", "class");
 
   return (
-    <Dynamic component={props?.as || "span"} ref={props?.ref} class={_CN("", props?.style)} {...rest}>
+    <Dynamic component={props?.as || "span"} ref={props?.ref} class={_CN("", props?.style, props?.class)} {...rest}>
       {props?.children}
     </Dynamic>
   );
 };
 
-interface ModalSubtitleBaseProps extends PrimitiveParagraphProps, As {
+interface ModalSubtitleBaseProps extends PrimitiveParagraphProps {
   children?: JSX.Element;
   ref?: (el: HTMLElement) => void;
   style?: string;
+  class?: string;
 }
 type ModalSubtitleProps = PolymorphicComponent<ModalSubtitleBaseProps, "p">;
 
 const ModalSubtitle = (props: ModalSubtitleProps) => {
-  const rest = omit(props, "as", "children", "ref", "style");
+  const rest = omit(props, "as", "children", "ref", "style", "class");
 
   return (
-    <Dynamic component={props?.as || "p"} ref={props?.ref} class={_CN("", props?.style)} {...rest}>
+    <Dynamic component={props?.as || "p"} ref={props?.ref} class={_CN("", props?.style, props?.class)} {...rest}>
       {props?.children}
     </Dynamic>
   );
 };
 
-interface ModalCloseBaseProps extends PrimitiveButtonProps, As {
+interface ModalCloseBaseProps extends PrimitiveButtonProps {
   children?: JSX.Element;
   ref?: (el: HTMLElement) => void;
   style?: string;
+  class?: string;
 }
 type ModalCloseProps = PolymorphicComponent<ModalCloseBaseProps, "button">;
 
 const ModalClose = (props: ModalCloseProps) => {
-  const rest = omit(props, "as", "children", "ref", "style");
+  const rest = omit(props, "as", "children", "ref", "style", "class");
   const ctx = useModal();
 
   return (
-    <Dynamic component={props?.as || "button"} ref={props?.ref} class={_CN("", props?.style)} onClick={ctx?.close} {...rest}>
+    <Dynamic
+      component={props?.as || "button"}
+      ref={props?.ref}
+      class={_CN("", props?.style, props?.class)}
+      onClick={ctx?.close}
+      {...rest}>
       {props?.children}
     </Dynamic>
   );
 };
 
-export { Modal, ModalTrigger, ModalContent, ModalTitle, ModalSubtitle, ModalActionButton, ModalClose, useModal };
+const Modal = {
+  Root: ModalRoot,
+  Trigger: ModalTrigger,
+  Body: ModalBody,
+  Header: Container,
+  Footer: Container,
+  Content: Container,
+  Title: ModalTitle,
+  Subtitle: ModalSubtitle,
+  ActionBtn: ModalActionButton,
+  Close: ModalClose,
+};
+
+export { Modal };
