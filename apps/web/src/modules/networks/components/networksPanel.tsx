@@ -40,7 +40,7 @@ function NetworkList(props: {
     <Show
       when={props.networks.length > 0}
       fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}>
-      <ul class="mt-2">
+      <ul class="mt-2 rounded-md bg-[#151619]">
         <For each={props.networks}>
           {(net, index) => {
             const [hexColor] = createBGColorGenerator(net.name);

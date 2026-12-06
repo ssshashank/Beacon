@@ -95,6 +95,7 @@ export interface SidebarListItemProps {
   isActive?: boolean;
   onClick?: () => void;
   isLast?: boolean;
+  standalone?: boolean;
   color?: string;
   dimmed?: boolean;
   icon: JSX.Element;
@@ -107,14 +108,21 @@ export function SidebarListItem(props: SidebarListItemProps) {
   return (
     <li
       onClick={() => props.onClick?.()}
-      class={`p-1 cursor-pointer group/row ${!props.isLast ? "border-b-[0.03px] border-neutral-800" : ""}`}>
+      class={[
+        props.standalone ? "p-0" : "p-1",
+        "cursor-pointer group/row",
+        { "border-b-[0.03px] border-neutral-800": !props.isLast },
+      ]}>
       <div
         class={`p-2 rounded-md flex items-center justify-between gap-2 ${
           props.isActive ? "bg-[#3B3B3B80]" : "hover:bg-neutral-900/60"
         }`}>
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <div
-            class="h-8 w-8 rounded flex items-center justify-center shrink-0 transition-opacity"
+            class={[
+              props.standalone ? "h-7 w-7" : "h-8 w-8",
+              "rounded flex items-center justify-center shrink-0 transition-opacity",
+            ]}
             style={{
               color: props.color,
               opacity: props.dimmed ? "0.45" : "1",

@@ -87,3 +87,4 @@ const ButtonText = (props: ButtonTextProps) => {
 };
 
 export { Button, ButtonText };
+export type { ButtonVariant, ButtonSize, ButtonProps };

@@ -36,7 +36,7 @@ alias compose-down-prod := prod-down
 
 # Start full dev stack (Backend + Frontend with Hot-Reload)
 dev-up:
-    docker compose -f docker-compose.dev.yml up --build
+    docker compose -f docker-compose.dev.yml up --build --renew-anon-volumes
 
 # Start only dev backend container
 dev-up-backend:
@@ -44,7 +44,7 @@ dev-up-backend:
 
 # Start only dev frontend container
 dev-up-frontend:
-    docker compose -f docker-compose.dev.yml up web --build
+    docker compose -f docker-compose.dev.yml up web --build --renew-anon-volumes
 
 # Stop dev stack
 dev-down:

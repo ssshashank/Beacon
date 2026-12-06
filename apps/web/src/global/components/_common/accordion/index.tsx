@@ -29,7 +29,7 @@ export function AccordionItem(props: AccordionItemType) {
   const ctx = useContext(AccordionContext);
 
   return (
-    <details name={ctx?.group} class="overflow-hidden rounded-md open:bg-[#151619] transition-colors" open={props.open}>
+    <details name={ctx?.group} class="overflow-hidden rounded-md bg-[#151619] transition-colors" open={props.open}>
       <summary class="cursor-pointer font-medium p-2 select-none list-none hover:bg-[#151619]">
         {props.title}
       </summary>

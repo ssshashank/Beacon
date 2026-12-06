@@ -42,7 +42,7 @@ function ImageList(props: {
     <Show
       when={props.images.length > 0}
       fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}>
-      <ul class="mt-2">
+      <ul class="mt-2 rounded-md bg-[#151619]">
         <For each={props.images}>
           {(img, index) => {
             const displayName = createMemo(() => {

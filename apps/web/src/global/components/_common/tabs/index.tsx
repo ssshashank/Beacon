@@ -1,7 +1,7 @@
 import { As, PolymorphicComponent } from "../../../types";
 import { PrimitiveButtonProps, PrimitiveDivProps } from "../../../types/primitive";
 import { _CN } from "../../../utils/cn";
-import { ParentComponent, omit, createSignal, createEffect, onSettled, Show } from "solid-js";
+import { ParentComponent, omit, createSignal, createEffect, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { JSX } from "@solidjs/web/jsx-runtime";
 import { TabsContext, TabRecord, useTabs } from "./context";
@@ -52,27 +52,49 @@ const TabsList = (props: TabsListProps) => {
   const rest = omit(props, "children", "style", "ref", "as", "indicatorStyle");
   const ctx = useTabs();
 
-  let listEl: HTMLElement;
+  let listEl: HTMLElement | undefined;
 
   const [sliderStyle, setSliderStyle] = createSignal<string>("");
 
+  const updateSliderStyle = (
+    active: string,
+    tabs: TabRecord[],
+    orientation: "horizontal" | "vertical"
+  ) => {
+    const tab = tabs.find((t) => t.value === active);
+    if (!tab?.el || !listEl) return;
+
+    const listRect = listEl.getBoundingClientRect();
+    const tabRect = tab.el.getBoundingClientRect();
+
+    if (orientation === "vertical") {
+      const top = tabRect.top - listRect.top + listEl.scrollTop;
+      setSliderStyle(`top: ${top}px; height: ${tabRect.height}px; left: 0; right: 0;`);
+    } else {
+      const left = tabRect.left - listRect.left + listEl.scrollLeft;
+      const top = tabRect.top - listRect.top + listEl.scrollTop;
+      setSliderStyle(`left: ${left}px; width: ${tabRect.width}px; top: ${top}px; height: ${tabRect.height}px;`);
+    }
+  };
+
+  const observer =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          untrack(() => updateSliderStyle(ctx.activeTab(), ctx.tabs(), ctx.orientation()));
+        })
+      : undefined;
+
+  onCleanup(() => observer?.disconnect());
+
   createEffect(
-    () => [ctx.activeTab(), ctx.tabs()] as const,
-    ([active, tabs]) => {
-      const tab = tabs.find((t) => t.value === active);
-      if (!tab?.el || !listEl) return;
-
-      const listRect = listEl.getBoundingClientRect();
-      const tabRect = tab.el.getBoundingClientRect();
-      const isVertical = ctx.orientation() === "vertical";
-
-      if (isVertical) {
-        const top = tabRect.top - listRect.top;
-        setSliderStyle(`top: ${top}px; height: ${tabRect.height}px; left: 0; right: 0;`);
-      } else {
-        const left = tabRect.left - listRect.left;
-        const top = tabRect.top - listRect.top;
-        setSliderStyle(`left: ${left}px; width: ${tabRect.width}px; top: ${top}px; height: ${tabRect.height}px;`);
+    () => [ctx.activeTab(), ctx.tabs(), ctx.orientation()] as const,
+    ([active, tabs, orientation]) => {
+      updateSliderStyle(active, tabs, orientation);
+      if (!observer) return;
+      observer.disconnect();
+      if (listEl) observer.observe(listEl);
+      for (const item of tabs) {
+        if (item.el) observer.observe(item.el);
       }
     }
   );
