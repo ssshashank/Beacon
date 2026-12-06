@@ -18,6 +18,8 @@ node_modules
 Thumbs.db
 tmp
 
+# STORE
+.pnpm-store
 
 file-routes.d.ts
 **/file-routes.d.ts

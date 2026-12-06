@@ -13,7 +13,7 @@ import { LinkIcon } from "../../../global/components/_icons/link";
 import { Accordion, AccordionItem } from "../../../global/components/_common/accordion";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../../global/components/_common/tabs";
 import { ContainerStatus } from "../constant";
-import type { ComposeDTO, ContainerDTO, ContainerStatusType, PortMappingDTO } from "../types";
+import type { ComposeDTO, ContainerDTO, ContainerStatusType } from "../types";
 import allContainersSvg from "~/assets/_svgs/allContainers.svg";
 import activeContainersSvg from "~/assets/_svgs/activeContainers.svg";
 import {
@@ -31,6 +31,96 @@ import {
 } from "../../../global/components/_common/sidebarPanel";
 import { handleOpenPort } from "../../../global/utils/misc";
 
+function ContainerListItem(props: {
+  container: ContainerDTO;
+  isLast: boolean;
+  standalone?: boolean;
+  loadingContainerIds: Record<string, boolean>;
+  onStart: (e: MouseEvent, id: string) => void;
+  onStop: (e: MouseEvent, id: string) => void;
+  onDelete: (e: MouseEvent, id: string, name: string) => void;
+}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [hexColor] = createBGColorGenerator(() => props.container.name);
+  const isActive = createMemo(() => isSidebarRouteActive(location.pathname, `/containers/${props.container?.id}`));
+  const isRunning = createMemo(() => props.container?.status === ContainerStatus.RUNNING);
+  const hasPorts = createMemo(() =>
+    Boolean(props.container?.ports && props.container.ports.some((p) => Boolean(p.host_port)))
+  );
+  const isContainerLoading = createMemo(() =>
+    Boolean(props.loadingContainerIds[props.container.id])
+  );
+
+  return (
+    <SidebarListItem
+      isActive={isActive()}
+      onClick={() =>
+        navigate(`/containers/${props.container?.id}`, {
+          state: { container: props.container, color: hexColor() },
+        })
+      }
+      isLast={props.isLast}
+      standalone={props.standalone}
+      color={hexColor()}
+      dimmed={!isRunning()}
+      icon={<BoxIcons size={24} />}
+      title={props.container.name}
+      subtitle={props.container?.image}
+      actions={
+        <>
+          {/* Port forward link */}
+          <Show when={isRunning() && hasPorts()}>
+            <SidebarActionButton
+              title="Open port in browser"
+              variant="info"
+              onClick={(e) => handleOpenPort(e, props.container.ports)}>
+              <LinkIcon size={13} />
+            </SidebarActionButton>
+          </Show>
+
+          {/* Start / Stop toggle with loading spinner */}
+          <Show
+            when={isRunning()}
+            fallback={
+              <SidebarActionButton
+                title="Start container"
+                variant="success"
+                loading={isContainerLoading()}
+                onClick={(e) => props.onStart(e, props.container.id)}>
+                <PlayIcon size={13} />
+              </SidebarActionButton>
+            }>
+            <SidebarActionButton
+              title="Stop container"
+              variant="warning"
+              loading={isContainerLoading()}
+              onClick={(e) => props.onStop(e, props.container.id)}>
+              <StopIcon size={13} />
+            </SidebarActionButton>
+          </Show>
+
+          {/* Delete container */}
+          <SidebarActionButton
+            title="Delete container"
+            variant="danger"
+            loading={isContainerLoading()}
+            onClick={(e) => props.onDelete(e, props.container.id, props.container.name)}>
+            <TrashIcon size={13} />
+          </SidebarActionButton>
+
+          {/* Status dot */}
+          <Show when={isRunning()}>
+            <span class="ml-1 flex items-center">
+              <StatusDot status={props.container?.status ?? ContainerStatus.RUNNING} size={8} />
+            </span>
+          </Show>
+        </>
+      }
+    />
+  );
+}
+
 function ComposeList(props: {
   composes: ComposeDTO[];
   emptyIcon: string;
@@ -44,10 +134,6 @@ function ComposeList(props: {
   onStopGroup: (e: MouseEvent, compose: ComposeDTO) => void;
   onDeleteGroup: (e: MouseEvent, compose: ComposeDTO) => void;
 }) {
-  const location = useLocation();
-  const isActiveRoute = (path: string) => isSidebarRouteActive(location.pathname, path);
-  const navigate = useNavigate();
-
   return (
     <Show
       when={props.composes.length > 0}
@@ -66,130 +152,82 @@ function ComposeList(props: {
             );
 
             return (
-              <AccordionItem
-                open={true}
-                title={
-                  <div class="flex items-center justify-between w-full pr-2">
-                    <div class="flex items-center justify-start gap-3 min-w-0">
-                      <div class="h-7 w-7 flex items-center justify-center rounded text-md font-medium shrink-0">
-                        <LayersIcon color={hexColor()} />
-                      </div>
-                      <span class="text-sm text-text-primary truncate">{compose.label}</span>
-                    </div>
-                    {/* Compose-level controls */}
-                    <div class="flex items-center gap-1 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
-                      <Show
-                        when={hasRunning()}
-                        fallback={
-                          <SidebarActionButton
-                            title={`Start all in ${compose.label}`}
-                            variant="success"
-                            loading={isGroupLoading()}
-                            onClick={(e) => props.onStartGroup(e, compose)}>
-                            <PlayIcon size={13} />
-                          </SidebarActionButton>
-                        }>
-                        <SidebarActionButton
-                          title={`Stop all in ${compose.label}`}
-                          variant="warning"
-                          loading={isGroupLoading()}
-                          onClick={(e) => props.onStopGroup(e, compose)}>
-                          <StopIcon size={13} />
-                        </SidebarActionButton>
-                      </Show>
-                      <SidebarActionButton
-                        title={`Delete all in ${compose.label}`}
-                        variant="danger"
-                        disabled={isGroupLoading()}
-                        onClick={(e) => props.onDeleteGroup(e, compose)}>
-                        <TrashIcon size={13} />
-                      </SidebarActionButton>
-                    </div>
-                  </div>
-                }>
-                <ul>
-                  <For each={compose?.containers}>
-                    {(c, index) => {
-                      const [hexColor] = createBGColorGenerator(c.name);
-                      const isActive = createMemo(() => isActiveRoute(`/containers/${c?.id}`));
-                      const isRunning = createMemo(() => c?.status === ContainerStatus.RUNNING);
-                      const hasPorts = createMemo(() =>
-                        Boolean(c?.ports && c.ports.some((p) => Boolean(p.host_port)))
-                      );
-                      const isContainerLoading = createMemo(() =>
-                        Boolean(props.loadingContainerIds[c.id])
-                      );
-
-                      return (
-                        <SidebarListItem
-                          isActive={isActive()}
-                          onClick={() =>
-                            navigate(`/containers/${c?.id}`, {
-                              state: { container: c, color: hexColor() },
-                            })
-                          }
-                          isLast={index() < (compose?.containers?.length ?? 0) - 1 ? false : true}
-                          color={hexColor()}
-                          dimmed={!isRunning()}
-                          icon={<BoxIcons size={24} />}
-                          title={c.name}
-                          subtitle={c?.image}
-                          actions={
-                            <>
-                              {/* Port forward link */}
-                              <Show when={isRunning() && hasPorts()}>
-                                <SidebarActionButton
-                                  title="Open port in browser"
-                                  variant="info"
-                                  onClick={(e) => handleOpenPort(e, c.ports)}>
-                                  <LinkIcon size={13} />
-                                </SidebarActionButton>
-                              </Show>
-
-                              {/* Start / Stop toggle with loading spinner */}
-                              <Show
-                                when={isRunning()}
-                                fallback={
-                                  <SidebarActionButton
-                                    title="Start container"
-                                    variant="success"
-                                    loading={isContainerLoading()}
-                                    onClick={(e) => props.onStart(e, c.id)}>
-                                    <PlayIcon size={13} />
-                                  </SidebarActionButton>
-                                }>
-                                <SidebarActionButton
-                                  title="Stop container"
-                                  variant="warning"
-                                  loading={isContainerLoading()}
-                                  onClick={(e) => props.onStop(e, c.id)}>
-                                  <StopIcon size={13} />
-                                </SidebarActionButton>
-                              </Show>
-
-                              {/* Delete container */}
-                              <SidebarActionButton
-                                title="Delete container"
-                                variant="danger"
-                                loading={isContainerLoading()}
-                                onClick={(e) => props.onDelete(e, c.id, c.name)}>
-                                <TrashIcon size={13} />
-                              </SidebarActionButton>
-
-                              {/* Status dot */}
-                              <Show when={isRunning()}>
-                                <span class="ml-1 flex items-center">
-                                  <StatusDot status={c?.status ?? ContainerStatus.RUNNING} size={8} />
-                                </span>
-                              </Show>
-                            </>
-                          }
+              <Show
+                when={(compose.containers?.length ?? 0) > 1}
+                fallback={
+                  <Show when={compose.containers?.[0]}>
+                    {(container) => (
+                      <ul class="rounded-md bg-[#151619]">
+                        <ContainerListItem
+                          container={container()}
+                          isLast={true}
+                          standalone={true}
+                          loadingContainerIds={props.loadingContainerIds}
+                          onStart={props.onStart}
+                          onStop={props.onStop}
+                          onDelete={props.onDelete}
                         />
-                      );
-                    }}
-                  </For>
-                </ul>
-              </AccordionItem>
+                      </ul>
+                    )}
+                  </Show>
+                }>
+                <AccordionItem
+                  open={true}
+                  title={
+                    <div class="flex items-center justify-between w-full pr-2">
+                      <div class="flex items-center justify-start gap-3 min-w-0">
+                        <div class="h-7 w-7 flex items-center justify-center rounded text-md font-medium shrink-0">
+                          <LayersIcon color={hexColor()} />
+                        </div>
+                        <span class="text-sm text-text-primary truncate">{compose.label}</span>
+                      </div>
+                      {/* Compose-level controls */}
+                      <div class="flex items-center gap-1 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
+                        <Show
+                          when={hasRunning()}
+                          fallback={
+                            <SidebarActionButton
+                              title={`Start all in ${compose.label}`}
+                              variant="success"
+                              loading={isGroupLoading()}
+                              onClick={(e) => props.onStartGroup(e, compose)}>
+                              <PlayIcon size={13} />
+                            </SidebarActionButton>
+                          }>
+                          <SidebarActionButton
+                            title={`Stop all in ${compose.label}`}
+                            variant="warning"
+                            loading={isGroupLoading()}
+                            onClick={(e) => props.onStopGroup(e, compose)}>
+                            <StopIcon size={13} />
+                          </SidebarActionButton>
+                        </Show>
+                        <SidebarActionButton
+                          title={`Delete all in ${compose.label}`}
+                          variant="danger"
+                          disabled={isGroupLoading()}
+                          onClick={(e) => props.onDeleteGroup(e, compose)}>
+                          <TrashIcon size={13} />
+                        </SidebarActionButton>
+                      </div>
+                    </div>
+                  }>
+                  <ul>
+                    <For each={compose?.containers}>
+                      {(c, index) => (
+                        <ContainerListItem
+                          container={c}
+                          isLast={index() >= (compose?.containers?.length ?? 0) - 1}
+                          loadingContainerIds={props.loadingContainerIds}
+                          onStart={props.onStart}
+                          onStop={props.onStop}
+                          onDelete={props.onDelete}
+                        />
+                      )}
+                    </For>
+                  </ul>
+                </AccordionItem>
+              </Show>
             );
           }}
         </For>
