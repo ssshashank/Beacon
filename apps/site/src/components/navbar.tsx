@@ -9,7 +9,7 @@ export default function Navbar() {
           </div>
           <span class="text-sm font-semibold tracking-tight text-white">Beacon</span>
           <span class="rounded-sm border border-[#262833] bg-[#1a1b22] px-1.5 py-0.5 text-[10px] font-mono text-neutral-400">
-            v0.2.0
+            v0.3.0
           </span>
         </a>
 

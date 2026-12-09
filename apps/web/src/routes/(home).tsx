@@ -84,7 +84,7 @@ export default function HomeLayout(props: RouteSectionProps) {
   const isRouting = useIsRouting();
   const isDesktop = createMediaQuery("(min-width: 768px)");
   const { switchingHostLabel, serverHealth } = useHostStore();
-  const appVersion = () => serverHealth()?.version ?? "0.2.0";
+  const appVersion = () => serverHealth()?.version ?? "0.3.0";
   const isActiveRoutes = (path: string) => isSidebarRouteActive(location.pathname, path);
   const mobileListingItem = createMemo(() => {
     const current = normalizePath(location.pathname);
