@@ -4,12 +4,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../global/compon
 import { Button } from "../../../global/components/_common/button";
 import { Copyable } from "../../../global/components/_common/copyable";
 import { NotFoundState } from "../../../global/components/_common/emptyState";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 import { LayersIcon } from "../../../global/components/_icons/layers";
 import { ExportIcon } from "../../../global/components/_icons/export";
 import { inspectImageByIDQuery } from "../../../modules/images/queries";
 import { createBGColorGenerator } from "../../../global/reactivity/createBgColor";
-import { ContainerStatus } from "../../../modules/containers/constant";
-import { listContainersQuery } from "../../../modules/containers/queries";
 import ImagesAPI from "../../../modules/images/api";
 
 const LazyImageInfo = lazy(() => import("../../../modules/images/components/imageInfo"));
@@ -46,8 +45,6 @@ export default function ImageByIDScreen() {
   const [autoColor] = createBGColorGenerator(() => imageName());
   const titleColor = () => location?.state?.color || autoColor();
 
-  const containers = createMemo(() => listContainersQuery() ?? []);
-
   const handleExport = async () => {
     const id = decodedId();
     if (!id) return;
@@ -63,18 +60,19 @@ export default function ImageByIDScreen() {
   };
 
   return (
-    <Show
-      when={inspectImage()}
-      fallback={
-        <NotFoundState
-          icon={<LayersIcon size={44} color="#525252" />}
-          title="Image Not Found"
-          message="The requested image ID does not exist or may have been deleted."
-          actionLabel="Back to Images"
-          actionTo="/images"
-        />
-      }>
-      <main class="w-full h-full p-2 flex flex-col min-w-0">
+    <Loading fallback={<BeaconLoader fullHeight label="Loading image..." />}>
+      <Show
+        when={inspectImage()}
+        fallback={
+          <NotFoundState
+            icon={<LayersIcon size={44} color="#525252" />}
+            title="Image Not Found"
+            message="The requested image ID does not exist or may have been deleted."
+            actionLabel="Back to Images"
+            actionTo="/images"
+          />
+        }>
+        <main class="w-full h-full p-2 flex flex-col min-w-0">
       {/* Header exactly like container/[id].tsx and Image 2 with Export on the top right */}
       <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0 min-w-0">
         <div>
@@ -124,23 +122,12 @@ export default function ImageByIDScreen() {
                 <TabsTrigger value="history" style="flex flex-row items-center justify-center gap-3 text-center">
                   <span>History</span>
                 </TabsTrigger>
-                <TabsTrigger value="terminal" style="flex flex-row items-center justify-center gap-3 text-center">
-                  <span>Terminal</span>
-                </TabsTrigger>
-                <TabsTrigger value="files" style="flex flex-row items-center justify-center gap-3 text-center">
-                  <span>Files</span>
-                </TabsTrigger>
               </TabsList>
             </div>
 
             <div class="mt-2 w-full rounded-md flex-1 min-h-0 min-w-0">
               <TabsContent value="info" class="h-full overflow-y-auto overflow-x-hidden min-w-0">
-                <Loading
-                  fallback={
-                    <div class="h-full flex items-center justify-center text-gray-500">
-                      Loading...
-                    </div>
-                  }>
+                <Loading fallback={<BeaconLoader fullHeight label="Loading image info..." />}>
                   <LazyImageInfo
                     inspect={inspectImage}
                     initialImage={fallback()}
@@ -151,21 +138,12 @@ export default function ImageByIDScreen() {
               <TabsContent value="history" class="h-full overflow-y-auto">
                 <LazyImageHistory id={decodedId()} />
               </TabsContent>
-              <TabsContent value="terminal" class="h-full overflow-y-auto">
-                <div class="h-full flex items-center justify-center text-neutral-500 text-sm">
-                  Terminal is available when a container is running from this image
-                </div>
-              </TabsContent>
-              <TabsContent value="files" class="h-full overflow-y-auto">
-                <div class="h-full flex items-center justify-center text-neutral-500 text-sm">
-                  Files view for image layers
-                </div>
-              </TabsContent>
             </div>
           </Tabs>
         </div>
       </div>
       </main>
-    </Show>
+      </Show>
+    </Loading>
   );
 }

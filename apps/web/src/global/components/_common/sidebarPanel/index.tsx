@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { JSX } from "@solidjs/web/jsx-runtime";
+import { EmptyMascotIcon } from "../../_icons/emptyMascot";
 import { Button } from "../button";
 import { Spinner } from "../spinner";
 
@@ -34,15 +35,15 @@ export function SidebarPanelHeader(props: SidebarPanelHeaderProps) {
 }
 
 export interface SidebarEmptyStateProps {
-  icon: string;
+  icon?: JSX.Element;
   message: string;
 }
 
 export function SidebarEmptyState(props: SidebarEmptyStateProps) {
   return (
-    <div class="flex flex-col items-center justify-center gap-2 py-10 px-4 text-center">
-      <img src={props.icon} class="w-28 h-28 opacity-80" />
-      <p class="text-sm text-gray-500">{props.message}</p>
+    <div class="w-full min-h-[calc(100vh-195px)] flex flex-col items-center justify-center gap-3 px-4 text-center select-none">
+      {props.icon ?? <EmptyMascotIcon size={72} />}
+      <p class="text-sm text-neutral-500">{props.message}</p>
     </div>
   );
 }
@@ -101,6 +102,7 @@ export interface SidebarListItemProps {
   icon: JSX.Element;
   title: string | JSX.Element;
   subtitle?: string | JSX.Element;
+  badges?: JSX.Element;
   actions?: JSX.Element;
 }
 
@@ -117,10 +119,11 @@ export function SidebarListItem(props: SidebarListItemProps) {
         class={`p-2 rounded-md flex items-center justify-between gap-2 ${
           props.isActive ? "bg-[#3B3B3B80]" : "hover:bg-neutral-900/60"
         }`}>
-        <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class={`flex ${props.badges ? "items-start" : "items-center"} gap-3 min-w-0 flex-1`}>
           <div
             class={[
               props.standalone ? "h-7 w-7" : "h-8 w-8",
+              { "mt-0.5": Boolean(props.badges) },
               "rounded flex items-center justify-center shrink-0 transition-opacity",
             ]}
             style={{
@@ -143,6 +146,11 @@ export function SidebarListItem(props: SidebarListItemProps) {
                 }`}>
                 {props.subtitle}
               </p>
+            </Show>
+            <Show when={props.badges}>
+              <div class="mt-1 flex items-center flex-wrap gap-1">
+                {props.badges}
+              </div>
             </Show>
           </div>
         </div>

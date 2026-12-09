@@ -11,8 +11,6 @@ import { StatusDot } from "../../../global/components/_common/statusDot";
 import { ContainerStatus } from "../../containers/constant";
 import type { ImageDTO } from "../types";
 import { formatBytes } from "../mapper";
-import allContainersSvg from "~/assets/_svgs/allContainers.svg";
-import activeContainersSvg from "~/assets/_svgs/activeContainers.svg";
 import { isSidebarRouteActive, redirectIfViewingDeletedResource } from "../../../global/utils/route";
 import { listContainersQuery } from "../../containers/queries";
 import {
@@ -21,10 +19,10 @@ import {
   SidebarListItem,
   SidebarActionButton,
 } from "../../../global/components/_common/sidebarPanel";
+import { SidebarPanelSkeleton } from "../../../global/components/_common/skeleton";
 
 function ImageList(props: {
   images: ImageDTO[];
-  emptyIcon: string;
   emptyMessage: string;
   loadingImageIds: Record<string, boolean>;
   onDelete: (e: MouseEvent, id: string, name: string) => void;
@@ -41,7 +39,7 @@ function ImageList(props: {
   return (
     <Show
       when={props.images.length > 0}
-      fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}>
+      fallback={<SidebarEmptyState message={props.emptyMessage} />}>
       <ul class="mt-2 rounded-md bg-[#151619]">
         <For each={props.images}>
           {(img, index) => {
@@ -233,10 +231,9 @@ export default function ImagesSidebarPanel(props: any) {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="inUsed">
-            <Loading>
+            <Loading fallback={<SidebarPanelSkeleton />}>
               <ImageList
                 images={inUsedImages()}
-                emptyIcon={activeContainersSvg}
                 emptyMessage="No images in use"
                 loadingImageIds={loadingImageIds()}
                 onDelete={handleDelete}
@@ -245,10 +242,9 @@ export default function ImagesSidebarPanel(props: any) {
             </Loading>
           </TabsContent>
           <TabsContent value="unUsed">
-            <Loading>
+            <Loading fallback={<SidebarPanelSkeleton />}>
               <ImageList
                 images={unUsedImages()}
-                emptyIcon={allContainersSvg}
                 emptyMessage="No unused images found"
                 loadingImageIds={loadingImageIds()}
                 onDelete={handleDelete}

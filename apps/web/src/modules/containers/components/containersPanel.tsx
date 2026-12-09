@@ -14,8 +14,6 @@ import { Accordion, AccordionItem } from "../../../global/components/_common/acc
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../../global/components/_common/tabs";
 import { ContainerStatus } from "../constant";
 import type { ComposeDTO, ContainerDTO, ContainerStatusType } from "../types";
-import allContainersSvg from "~/assets/_svgs/allContainers.svg";
-import activeContainersSvg from "~/assets/_svgs/activeContainers.svg";
 import {
   getActiveRouteResourceId,
   isMatchingResourceId,
@@ -29,6 +27,7 @@ import {
   SidebarListItem,
   SidebarActionButton,
 } from "../../../global/components/_common/sidebarPanel";
+import { SidebarPanelSkeleton } from "../../../global/components/_common/skeleton";
 import { handleOpenPort } from "../../../global/utils/misc";
 
 function ContainerListItem(props: {
@@ -67,6 +66,24 @@ function ContainerListItem(props: {
       icon={<BoxIcons size={24} />}
       title={props.container.name}
       subtitle={props.container?.image}
+      badges={
+        <Show when={isRunning() && props.container?.health?.status}>
+          {(healthStatus) => (
+            <span
+              title={`Docker Healthcheck: ${healthStatus()}`}
+              class={[
+                "text-[9px] font-mono px-1.5 py-0.5 rounded border capitalize leading-none",
+                healthStatus() === "healthy"
+                  ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
+                  : healthStatus() === "unhealthy"
+                    ? "border-red-500/40 text-red-400 bg-red-500/10"
+                    : "border-amber-500/40 text-amber-400 bg-amber-500/10",
+              ]}>
+              {healthStatus()}
+            </span>
+          )}
+        </Show>
+      }
       actions={
         <>
           {/* Port forward link */}
@@ -123,7 +140,6 @@ function ContainerListItem(props: {
 
 function ComposeList(props: {
   composes: ComposeDTO[];
-  emptyIcon: string;
   emptyMessage: string;
   loadingContainerIds: Record<string, boolean>;
   loadingComposeIds: Record<string, boolean>;
@@ -137,7 +153,7 @@ function ComposeList(props: {
   return (
     <Show
       when={props.composes.length > 0}
-      fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}>
+      fallback={<SidebarEmptyState message={props.emptyMessage} />}>
       <Accordion class="mt-2">
         <For each={props?.composes}>
           {(compose) => {
@@ -516,10 +532,9 @@ export default function ContainersSidebarPanel(props: any) {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="all">
-            <Loading>
+            <Loading fallback={<SidebarPanelSkeleton />}>
               <ComposeList
                 composes={composes()}
-                emptyIcon={allContainersSvg}
                 emptyMessage="No containers found"
                 loadingContainerIds={loadingContainerIds()}
                 loadingComposeIds={loadingComposeIds()}
@@ -533,10 +548,9 @@ export default function ContainersSidebarPanel(props: any) {
             </Loading>
           </TabsContent>
           <TabsContent value="running">
-            <Loading>
+            <Loading fallback={<SidebarPanelSkeleton />}>
               <ComposeList
                 composes={activeComposes()}
-                emptyIcon={activeContainersSvg}
                 emptyMessage="No active containers running"
                 loadingContainerIds={loadingContainerIds()}
                 loadingComposeIds={loadingComposeIds()}
@@ -550,10 +564,9 @@ export default function ContainersSidebarPanel(props: any) {
             </Loading>
           </TabsContent>
           <TabsContent value="exited">
-            <Loading>
+            <Loading fallback={<SidebarPanelSkeleton />}>
               <ComposeList
                 composes={inactiveComposes()}
-                emptyIcon={activeContainersSvg}
                 emptyMessage="No exited containers found"
                 loadingContainerIds={loadingContainerIds()}
                 loadingComposeIds={loadingComposeIds()}

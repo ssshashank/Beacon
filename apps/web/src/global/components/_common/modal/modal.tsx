@@ -134,7 +134,7 @@ const ModalBody = (props: ModalBodyProps) => {
       <Portal>
         <div
           class={_CN(
-            "fixed inset-0 z-50 bg-black/50 transition-opacity duration-300 ease-out",
+            "fixed inset-0 z-50 bg-black/55 backdrop-blur-[3px] transition-opacity duration-300 ease-out",
             visible() ? "opacity-100" : "opacity-0"
           )}
           aria-hidden="true"

@@ -3,6 +3,7 @@ import { getImageHistoryByIDQuery } from "../queries";
 import { formatBytes, formatTimeAgo } from "../mapper";
 import { LayersIcon } from "../../../global/components/_icons/layers";
 import { SectionCard } from "../../../global/components/_common/card";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 
 export interface ImageHistoryProps {
   id: string;
@@ -29,11 +30,7 @@ export default function ImageHistory(props: ImageHistoryProps) {
     <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto">
       <div class="p-1 min-w-0">
         <Loading
-          fallback={
-            <div class="h-64 flex items-center justify-center text-gray-500">
-              Loading image history...
-            </div>
-          }
+          fallback={<BeaconLoader fullHeight label="Loading image history..." />}
         >
           <Show
             when={history().length > 0}
