@@ -239,50 +239,6 @@ function ContainerMount(props: any) {
   );
 }
 
-function ContainerHealthChecks(props: any) {
-  const logs = createMemo(() => props.container()?.health?.logs ?? []);
-
-  return (
-    <SectionCard icon={<InfoIcons size={14} color="#22c55e" />} title="Health Check Logs">
-      <Show
-        when={logs().length > 0}
-        fallback={<p class="text-neutral-500 py-2 text-center">No health check runs recorded yet</p>}>
-        <div class="flex flex-col gap-2">
-          <For each={logs()}>
-            {(entry: any) => (
-              <div class="rounded bg-[#151619] border border-neutral-800 px-2.5 py-2 flex flex-col gap-1">
-                <div class="flex items-center justify-between gap-2 text-[11px]">
-                  <span
-                    class={
-                      entry.exit_code === 0
-                        ? "text-emerald-400 font-mono"
-                        : "text-red-400 font-mono"
-                    }>
-                    exit {entry.exit_code}
-                  </span>
-                  <span class="text-neutral-500 font-mono truncate">
-                    {entry.end
-                      ? new Date(entry.end).toLocaleString("en-IN", {
-                          dateStyle: "short",
-                          timeStyle: "medium",
-                        })
-                      : "-"}
-                  </span>
-                </div>
-                <Show when={entry.output}>
-                  <pre class="text-[11px] font-mono text-neutral-300 whitespace-pre-wrap break-all max-h-24 overflow-y-auto">
-                    {entry.output}
-                  </pre>
-                </Show>
-              </div>
-            )}
-          </For>
-        </div>
-      </Show>
-    </SectionCard>
-  );
-}
-
 export default function ContainerInfo(props: any) {
   return (
     <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto overflow-x-hidden min-w-0">
@@ -290,9 +246,6 @@ export default function ContainerInfo(props: any) {
         <Loading fallback={<BeaconLoader size={28} label="Loading about..." />}>
           <ContainerAbout container={props.container} />
         </Loading>
-        <Show when={props.container()?.health}>
-          <ContainerHealthChecks container={props.container} />
-        </Show>
         <Loading fallback={<BeaconLoader size={28} label="Loading ports..." />}>
           <ContainerPortForward container={props.container} />
         </Loading>

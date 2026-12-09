@@ -261,6 +261,7 @@ async fn poll_once(
             url.contains("/logs") || (url.contains("/exec/") && url.contains("/start"));
 
         let mut tar_buffer = Vec::new();
+        let mut multiplex_buffer = Vec::new();
         let mut line_buffer = Vec::new();
         let mut tar_seen = std::collections::HashSet::new();
         let mut tar_root: Option<String> = None;
@@ -359,29 +360,18 @@ async fn poll_once(
                     tar_buffer.drain(..total_entry_bytes);
                 }
             } else if is_multiplexed {
-                let frames = parse_docker_log_frames(&bytes);
-                for (stream_type, message) in frames {
-                    let data = json!({
-                        "stream": stream_type,
-                        "message": message
-                    })
-                    .to_string();
-
-                    // Buffer the log line into recent history for new/revisiting subscribers
-                    if let Ok(mut buf) = buffer.lock() {
-                        if buf.len() >= BUFFER_CAPACITY {
-                            buf.pop_front();
-                        }
-                        buf.push_back(data.clone());
-                    }
-
-                    let _ = tx.send(data);
-                }
+                let frames = drain_docker_log_frames(&mut multiplex_buffer, &bytes);
+                emit_multiplexed_frames(&buffer, tx, frames);
             } else {
                 for line in drain_complete_lines(&mut line_buffer, &bytes) {
                     let _ = tx.send(line);
                 }
             }
+        }
+
+        if is_multiplexed {
+            let frames = flush_docker_log_frames(&mut multiplex_buffer);
+            emit_multiplexed_frames(&buffer, tx, frames);
         }
 
         if let Some(trailing) = flush_trailing_json_line(&mut line_buffer) {
@@ -525,68 +515,115 @@ fn format_tar_size(size: u64, is_dir: bool) -> String {
     }
 }
 
-// Parses Docker multiplexed 8-byte frames:
+fn emit_multiplexed_frames(
+    buffer: &Arc<Mutex<VecDeque<String>>>,
+    tx: &broadcast::Sender<String>,
+    frames: Vec<(String, String)>,
+) {
+    for (stream_type, message) in frames {
+        let data = json!({
+            "stream": stream_type,
+            "message": message
+        })
+        .to_string();
+
+        // Buffer the log line into recent history for new/revisiting subscribers
+        if let Ok(mut buf) = buffer.lock() {
+            if buf.len() >= BUFFER_CAPACITY {
+                buf.pop_front();
+            }
+            buf.push_back(data.clone());
+        }
+
+        let _ = tx.send(data);
+    }
+}
+
+fn push_lines(frames: &mut Vec<(String, String)>, stream_type: &str, payload: &[u8]) {
+    let message = String::from_utf8_lossy(payload);
+    for line in message.lines() {
+        let trimmed = line.trim_end_matches('\r');
+        if !trimmed.is_empty() {
+            frames.push((stream_type.to_string(), trimmed.to_string()));
+        }
+    }
+}
+
+fn is_multiplex_header_prefix(bytes: &[u8]) -> bool {
+    if bytes.is_empty() {
+        return true;
+    }
+    if bytes[0] > 2 {
+        return false;
+    }
+    bytes.iter().skip(1).take(3).all(|&b| b == 0)
+}
+
+fn stream_name_from_byte(stream_byte: u8) -> &'static str {
+    match stream_byte {
+        1 => "stdout",
+        2 => "stderr",
+        _ => "stdin",
+    }
+}
+
+// Incrementally parses Docker multiplexed 8-byte frames across arbitrary HTTP chunk boundaries:
 // Byte 0: 1 = stdout, 2 = stderr, 0 = stdin
 // Bytes 1..4: unused/zeros
 // Bytes 4..8: big-endian frame size
 // Bytes 8..: log message payload
-pub fn parse_docker_log_frames(bytes: &[u8]) -> Vec<(String, String)> {
+// Falls back to newline-delimited raw stdout lines for non-multiplexed (TTY) streams.
+pub fn drain_docker_log_frames(buffer: &mut Vec<u8>, chunk: &[u8]) -> Vec<(String, String)> {
+    buffer.extend_from_slice(chunk);
     let mut frames = Vec::new();
-    let mut offset = 0;
 
-    while offset + 8 <= bytes.len() {
-        let stream_byte = bytes[offset];
-        if (stream_byte <= 2)
-            && bytes[offset + 1] == 0
-            && bytes[offset + 2] == 0
-            && bytes[offset + 3] == 0
-        {
-            let stream_type = match stream_byte {
-                1 => "stdout",
-                2 => "stderr",
-                _ => "stdin",
-            };
-            let payload_size = u32::from_be_bytes([
-                bytes[offset + 4],
-                bytes[offset + 5],
-                bytes[offset + 6],
-                bytes[offset + 7],
-            ]) as usize;
-
-            let start = offset + 8;
-            let end = (start + payload_size).min(bytes.len());
-            let message = String::from_utf8_lossy(&bytes[start..end]);
-
-            for line in message.lines() {
-                let trimmed = line.trim_end_matches('\r');
-                if !trimmed.is_empty() {
-                    frames.push((stream_type.to_string(), trimmed.to_string()));
+    loop {
+        if buffer.len() < 8 {
+            if !is_multiplex_header_prefix(buffer) {
+                for line in drain_complete_lines(buffer, &[]) {
+                    frames.push(("stdout".to_string(), line));
                 }
             }
+            break;
+        }
 
-            offset = start + payload_size;
+        if buffer[0] <= 2 && buffer[1] == 0 && buffer[2] == 0 && buffer[3] == 0 {
+            let stream_type = stream_name_from_byte(buffer[0]);
+            let payload_size =
+                u32::from_be_bytes([buffer[4], buffer[5], buffer[6], buffer[7]]) as usize;
+            let total_len = 8usize.saturating_add(payload_size);
+
+            if buffer.len() < total_len {
+                // Wait for remaining payload bytes in subsequent HTTP chunks.
+                break;
+            }
+
+            push_lines(&mut frames, stream_type, &buffer[8..total_len]);
+            buffer.drain(..total_len);
         } else {
-            let message = String::from_utf8_lossy(&bytes[offset..]);
-            for line in message.lines() {
-                let trimmed = line.trim_end_matches('\r');
-                if !trimmed.is_empty() {
-                    frames.push(("stdout".to_string(), trimmed.to_string()));
-                }
+            for line in drain_complete_lines(buffer, &[]) {
+                frames.push(("stdout".to_string(), line));
             }
             break;
         }
     }
 
-    if frames.is_empty() && !bytes.is_empty() {
-        let message = String::from_utf8_lossy(bytes);
-        for line in message.lines() {
-            let trimmed = line.trim_end_matches('\r');
-            if !trimmed.is_empty() {
-                frames.push(("stdout".to_string(), trimmed.to_string()));
-            }
-        }
+    frames
+}
+
+pub fn flush_docker_log_frames(buffer: &mut Vec<u8>) -> Vec<(String, String)> {
+    let mut frames = drain_docker_log_frames(buffer, &[]);
+    if buffer.is_empty() {
+        return frames;
     }
 
+    if buffer.len() >= 8 && buffer[0] <= 2 && buffer[1] == 0 && buffer[2] == 0 && buffer[3] == 0 {
+        let stream_type = stream_name_from_byte(buffer[0]);
+        push_lines(&mut frames, stream_type, &buffer[8..]);
+    } else {
+        push_lines(&mut frames, "stdout", buffer);
+    }
+    buffer.clear();
     frames
 }
 
@@ -623,4 +660,88 @@ fn flush_trailing_json_line(line_buffer: &mut Vec<u8>) -> Option<String> {
     serde_json::from_str::<serde_json::Value>(trimmed)
         .ok()
         .map(|_| trimmed.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_docker_frame(stream_type: u8, payload: &[u8]) -> Vec<u8> {
+        let mut frame = Vec::with_capacity(8 + payload.len());
+        frame.push(stream_type);
+        frame.extend_from_slice(&[0, 0, 0]);
+        frame.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        frame.extend_from_slice(payload);
+        frame
+    }
+
+    #[test]
+    fn reassembles_frame_split_across_http_chunks_without_corrupting_next_header() {
+        let line1 = b"2026-12-09T13:53:54.513222Z 2026-12-09 13:53:54.513222+00:00 [notice] alarm_handler: {set,{system_memory_high_watermark,[]}}\n";
+        // Payload length >= 128 so its size byte in the 8-byte header is >= 0x80
+        let line2 = b"2026-12-09T17:20:15.885349341Z 2026-12-09 17:20:15.881605+00:00 [notice] <0.86.0> alarm_handler: {clear,system_memory_high_watermark}\n";
+        assert!(line2.len() >= 128);
+
+        let mut combined = make_docker_frame(1, line1);
+        combined.extend_from_slice(&make_docker_frame(1, line2));
+
+        // Split right inside line1's payload ("watermar" | "k,[]}}")
+        let split_at = 8 + line1.len() - 7;
+        let chunk1 = &combined[..split_at];
+        let chunk2 = &combined[split_at..];
+
+        let mut buf = Vec::new();
+        let first = drain_docker_log_frames(&mut buf, chunk1);
+        assert!(first.is_empty());
+
+        let second = drain_docker_log_frames(&mut buf, chunk2);
+        assert_eq!(
+            second,
+            vec![
+                (
+                    "stdout".to_string(),
+                    "2026-12-09T13:53:54.513222Z 2026-12-09 13:53:54.513222+00:00 [notice] alarm_handler: {set,{system_memory_high_watermark,[]}}".to_string()
+                ),
+                (
+                    "stdout".to_string(),
+                    "2026-12-09T17:20:15.885349341Z 2026-12-09 17:20:15.881605+00:00 [notice] <0.86.0> alarm_handler: {clear,system_memory_high_watermark}".to_string()
+                ),
+            ]
+        );
+        assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn reassembles_split_8_byte_header_and_mixed_streams() {
+        let mut combined = make_docker_frame(1, b"out line\n");
+        combined.extend_from_slice(&make_docker_frame(2, b"err line\n"));
+
+        let mut buf = Vec::new();
+        // Split inside the first 8-byte header (only 3 bytes)
+        assert!(drain_docker_log_frames(&mut buf, &combined[..3]).is_empty());
+        let out = drain_docker_log_frames(&mut buf, &combined[3..]);
+        assert_eq!(
+            out,
+            vec![
+                ("stdout".to_string(), "out line".to_string()),
+                ("stderr".to_string(), "err line".to_string()),
+            ]
+        );
+        assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn handles_non_multiplexed_tty_lines_and_eof_flush() {
+        let mut buf = Vec::new();
+        assert!(drain_docker_log_frames(&mut buf, b"hel").is_empty());
+        assert_eq!(
+            drain_docker_log_frames(&mut buf, b"lo\ntrail"),
+            vec![("stdout".to_string(), "hello".to_string())]
+        );
+        assert_eq!(
+            flush_docker_log_frames(&mut buf),
+            vec![("stdout".to_string(), "trail".to_string())]
+        );
+        assert!(buf.is_empty());
+    }
 }
