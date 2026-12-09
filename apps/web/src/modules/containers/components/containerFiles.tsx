@@ -708,6 +708,12 @@ export default function ContainerFiles(props: any) {
     setFileError(null);
     setIsTruncated(false);
 
+    if (file.kind === "Socket") {
+      setIsFileLoading(false);
+      setFileError("Socket file cannot be previewed.");
+      return;
+    }
+
     if (isLikelyBinaryFile(file.name)) {
       setIsFileLoading(false);
       setFileError("Binary file cannot be previewed.");

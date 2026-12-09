@@ -169,7 +169,13 @@ impl ContainerService {
         };
 
         let req_path = path.unwrap_or("/").trim();
-        let safe_path = if req_path.is_empty() { "/" } else { req_path };
+        let safe_path = if req_path.is_empty() {
+            "/".to_string()
+        } else if req_path.ends_with('/') {
+            req_path.to_string()
+        } else {
+            format!("{req_path}/")
+        };
         let endpoint = format!("/containers/{id}/archive?path={safe_path}");
         let url = host.url(&endpoint);
         let topic = format!("containers:{}:archive:{id}:{safe_path}", host.config.id);
