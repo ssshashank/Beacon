@@ -5,11 +5,26 @@ export type DockerEventListener = (data: any) => void;
 
 const listeners = new Set<DockerEventListener>();
 let activeSource: EventSource | null = null;
+let currentHostId: string | undefined;
+
+function buildStreamEndpoint(hostId?: string): string {
+  if (!hostId) return "/events/streamEvents";
+  return `/events/streamEvents?host=${encodeURIComponent(hostId)}`;
+}
+
+function closeEventSource() {
+  if (activeSource) {
+    activeSource.onmessage = null;
+    activeSource.onerror = null;
+    activeSource.close();
+    activeSource = null;
+  }
+}
 
 function ensureEventSource() {
   if (activeSource || typeof EventSource === "undefined") return;
 
-  const es = createEvent(BASE_URL, "/events/streamEvents");
+  const es = createEvent(BASE_URL, buildStreamEndpoint(currentHostId));
   activeSource = es;
 
   es.onmessage = (event) => {
@@ -37,13 +52,17 @@ const EventStream = {
   connectDockerEvents: () => {
     ensureEventSource();
     return () => {
-      if (listeners.size === 0 && activeSource) {
-        activeSource.onmessage = null;
-        activeSource.onerror = null;
-        activeSource.close();
-        activeSource = null;
+      if (listeners.size === 0) {
+        closeEventSource();
       }
     };
+  },
+
+  // Reconnects the shared SSE stream when active Docker host changes.
+  reconnectDockerEvents: (hostId?: string) => {
+    currentHostId = hostId;
+    closeEventSource();
+    ensureEventSource();
   },
 
   // Registers a listener on the shared SSE stream without opening a new connection.

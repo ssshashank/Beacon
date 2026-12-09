@@ -380,3 +380,31 @@
     font-style: italic;
   }
 }
+
+/* ==========================================================================
+   Beacon "B" Loader — modern minimal stroke completion
+   ========================================================================== */
+@keyframes beacon-draw-b {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.4;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0.4;
+  }
+}
+
+.beacon-b-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: beacon-draw-b 1.5s cubic-bezier(0.76, 0, 0.24, 1) infinite;
+}

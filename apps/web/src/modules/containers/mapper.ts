@@ -22,6 +22,7 @@ export const formatContainerData = (containers: ContainerDetailDTO[]): ComposeDT
       name: d?.name?.replace("/", ""),
       image: d?.image?.name,
       status: d?.status,
+      health: d?.health ?? null,
       labels: d?.label,
       ports: d?.ports
     });

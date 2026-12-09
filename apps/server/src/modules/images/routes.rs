@@ -1,5 +1,5 @@
 use crate::{
-    global::dto::ResponseBody,
+    global::{dto::ResponseBody, utils::host_selector::HostSelector},
     modules::images::{constant::ImageRoutesName, controller::ImageController, dto::Image},
 };
 use axum::{
@@ -28,42 +28,50 @@ pub fn routes(controller: Arc<ImageController>) -> Router {
 }
 
 async fn get_all_images(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ImageController>>,
 ) -> Json<ResponseBody<Vec<Image>>> {
-    controller.get_all_images().await
+    controller.get_all_images(host_id.as_deref()).await
 }
 
 async fn inspect_image(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ImageController>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
-    controller.inspect_image(&id).await
+    controller.inspect_image(host_id.as_deref(), &id).await
 }
 
 async fn get_image_attestation(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ImageController>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
-    controller.get_image_attestation(&id).await
+    controller
+        .get_image_attestation(host_id.as_deref(), &id)
+        .await
 }
 
 async fn get_image_history(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ImageController>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
-    controller.get_image_history(&id).await
+    controller.get_image_history(host_id.as_deref(), &id).await
 }
 
 async fn delete_image(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ImageController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.delete_image(&id).await
+    controller.delete_image(host_id.as_deref(), &id).await
 }
 
 async fn export_image(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ImageController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.export_image(&id).await
+    controller.export_image(host_id.as_deref(), &id).await
 }

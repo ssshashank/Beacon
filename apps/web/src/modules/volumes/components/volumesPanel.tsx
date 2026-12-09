@@ -11,8 +11,6 @@ import { StatusDot } from "../../../global/components/_common/statusDot";
 import { ContainerStatus } from "../../containers/constant";
 import type { VolumeDTO } from "../types";
 import { formatBytes, formatTimeAgoString } from "../mapper";
-import allContainersSvg from "~/assets/_svgs/allContainers.svg";
-import activeContainersSvg from "~/assets/_svgs/activeContainers.svg";
 import { isSidebarRouteActive, redirectIfViewingDeletedResource } from "../../../global/utils/route";
 import { listContainersQuery } from "../../containers/queries";
 import {
@@ -21,10 +19,10 @@ import {
   SidebarListItem,
   SidebarActionButton,
 } from "../../../global/components/_common/sidebarPanel";
+import { SidebarPanelSkeleton } from "../../../global/components/_common/skeleton";
 
 function VolumeList(props: {
   volumes: VolumeDTO[];
-  emptyIcon: string;
   emptyMessage: string;
   loadingVolumeNames: Record<string, boolean>;
   onDelete: (e: MouseEvent, name: string) => void;
@@ -41,8 +39,8 @@ function VolumeList(props: {
   return (
     <Show
       when={props.volumes.length > 0}
-      fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}>
-      <ul class="mt-2">
+      fallback={<SidebarEmptyState message={props.emptyMessage} />}>
+      <ul class="mt-2 rounded-md bg-[#151619]">
         <For each={props.volumes}>
           {(vol, index) => {
             const displayName = createMemo(() => {
@@ -248,10 +246,9 @@ export default function VolumesSidebarPanel(props: any) {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="inUsed">
-            <Loading>
+            <Loading fallback={<SidebarPanelSkeleton />}>
               <VolumeList
                 volumes={inUsedVolumes()}
-                emptyIcon={activeContainersSvg}
                 emptyMessage="No volumes in use"
                 loadingVolumeNames={loadingVolumeNames()}
                 onDelete={handleDelete}
@@ -260,10 +257,9 @@ export default function VolumesSidebarPanel(props: any) {
             </Loading>
           </TabsContent>
           <TabsContent value="unUsed">
-            <Loading>
+            <Loading fallback={<SidebarPanelSkeleton />}>
               <VolumeList
                 volumes={unUsedVolumes()}
-                emptyIcon={allContainersSvg}
                 emptyMessage="No unused volumes found"
                 loadingVolumeNames={loadingVolumeNames()}
                 onDelete={handleDelete}

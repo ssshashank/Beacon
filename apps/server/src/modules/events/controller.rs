@@ -15,7 +15,8 @@ impl EventController {
 
     pub async fn stream_events(
         &self,
+        host_id: Option<&str>,
     ) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>> + use<>> {
-        Sse::new(self.service.stream_events().await)
+        Sse::new(self.service.stream_events(host_id).await)
     }
 }

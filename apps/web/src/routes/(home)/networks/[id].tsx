@@ -5,6 +5,7 @@ import { StatusDot } from "../../../global/components/_common/statusDot";
 import { Button } from "../../../global/components/_common/button";
 import { Copyable } from "../../../global/components/_common/copyable";
 import { NotFoundState } from "../../../global/components/_common/emptyState";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 import { NetworkIcons } from "../../../global/components/_icons/network";
 import { TrashIcon } from "../../../global/components/_icons/trash";
 import { inspectNetworkByIDQuery, listNetworksQuery } from "../../../modules/networks/queries";
@@ -68,18 +69,19 @@ export default function NetworkByIDScreen() {
   };
 
   return (
-    <Show
-      when={inspectNetwork()}
-      fallback={
-        <NotFoundState
-          icon={<NetworkIcons size={44} color="#525252" />}
-          title="Network Not Found"
-          message="The requested network ID does not exist or may have been deleted."
-          actionLabel="Back to Networks"
-          actionTo="/networks"
-        />
-      }>
-      <main class="w-full h-full p-2 flex flex-col min-w-0">
+    <Loading fallback={<BeaconLoader fullHeight label="Loading network..." />}>
+      <Show
+        when={inspectNetwork()}
+        fallback={
+          <NotFoundState
+            icon={<NetworkIcons size={44} color="#525252" />}
+            title="Network Not Found"
+            message="The requested network ID does not exist or may have been deleted."
+            actionLabel="Back to Networks"
+            actionTo="/networks"
+          />
+        }>
+        <main class="w-full h-full p-2 flex flex-col min-w-0">
       {/* Header exactly like container/[id].tsx, images/[id].tsx, and volumes/[id].tsx */}
       <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0 min-w-0">
         <div>
@@ -136,12 +138,7 @@ export default function NetworkByIDScreen() {
 
             <div class="mt-2 w-full rounded-md flex-1 min-h-0 min-w-0">
               <TabsContent value="info" class="h-full overflow-y-auto overflow-x-hidden min-w-0">
-                <Loading
-                  fallback={
-                    <div class="h-full flex items-center justify-center text-gray-500">
-                      Loading...
-                    </div>
-                  }>
+                <Loading fallback={<BeaconLoader fullHeight label="Loading network info..." />}>
                   <LazyNetworkInfo
                     inspect={inspectNetwork}
                     initialNetwork={fallback()}
@@ -154,6 +151,7 @@ export default function NetworkByIDScreen() {
         </div>
       </div>
       </main>
-    </Show>
+      </Show>
+    </Loading>
   );
 }

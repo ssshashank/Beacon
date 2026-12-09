@@ -21,11 +21,25 @@ export interface ContainerMountDTO {
   rw?: boolean;
 }
 
+export interface ContainerHealthLogDTO {
+  start: string;
+  end: string;
+  exit_code: number;
+  output: string;
+}
+
+export interface ContainerHealthDTO {
+  status: string;
+  failing_streak: number;
+  logs: ContainerHealthLogDTO[];
+}
+
 export interface ContainerDTO {
   id: string;
   name: string;
   image: string;
   status?: ContainerStatusType;
+  health?: ContainerHealthDTO | null;
   kind?: ContainerKindType;
   labels?: any;
   ports?: PortMappingDTO[];
@@ -85,6 +99,7 @@ export interface ContainerDetailDTO {
   tty: boolean;
   up_status: string;
   status: ContainerStatusType;
+  health?: ContainerHealthDTO | null;
   volume?: string | null;
   label: Record<string, string>;
   command: string;

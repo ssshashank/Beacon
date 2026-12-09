@@ -167,6 +167,26 @@ fn decode_percent(s: &str) -> String {
 }
 
 // Single long-lived task that owns one Docker connection and fans every event
+async fn wait_until_idle(tx: &broadcast::Sender<String>) {
+    let mut interval = tokio::time::interval(Duration::from_secs(15));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    // Skip immediate first tick so a newly spawned subscriber has time to attach.
+    interval.tick().await;
+    let mut consecutive_idle = 0u8;
+
+    loop {
+        interval.tick().await;
+        if tx.receiver_count() == 0 {
+            consecutive_idle = consecutive_idle.saturating_add(1);
+            if consecutive_idle >= 2 {
+                return;
+            }
+        } else {
+            consecutive_idle = 0;
+        }
+    }
+}
+
 pub fn spawn_listener(
     client: Client,
     tx: broadcast::Sender<String>,
@@ -181,15 +201,32 @@ pub fn spawn_listener(
         let is_exec = url.contains("/exec/") && url.contains("/start");
         let is_archive = url.contains("/archive");
         let is_oneshot = is_logs || is_exec || is_archive;
+        let mut backoff = Duration::from_millis(250);
 
         loop {
             tokio::select! {
                 _ = shutdown.cancelled() => break,
-                _ = poll_once(&client, &tx, &buffer, &url, payload.as_ref()) => {
+                _ = async {
+                    if is_oneshot {
+                        std::future::pending::<()>().await;
+                    } else {
+                        wait_until_idle(&tx).await;
+                    }
+                } => break,
+                received = poll_once(&client, &tx, &buffer, &url, payload.as_ref()) => {
                     // For container logs, exec, and archive: once stream terminates,
                     // break out instead of repeatedly re-fetching in an infinite loop!
                     if is_oneshot {
                         break;
+                    }
+                    backoff = if received {
+                        Duration::from_millis(250)
+                    } else {
+                        (backoff * 2).min(Duration::from_secs(5))
+                    };
+                    tokio::select! {
+                        _ = shutdown.cancelled() => break,
+                        _ = tokio::time::sleep(backoff) => {}
                     }
                 }
             }
@@ -209,7 +246,8 @@ async fn poll_once(
     buffer: &Arc<Mutex<VecDeque<String>>>,
     url: &str,
     payload: Option<&serde_json::Value>,
-) {
+) -> bool {
+    let mut received = false;
     let req = if let Some(body) = payload {
         client.post(url).json(body)
     } else {
@@ -223,6 +261,7 @@ async fn poll_once(
             url.contains("/logs") || (url.contains("/exec/") && url.contains("/start"));
 
         let mut tar_buffer = Vec::new();
+        let mut line_buffer = Vec::new();
         let mut tar_seen = std::collections::HashSet::new();
         let target_dir = if is_archive {
             let raw_path = url
@@ -243,6 +282,7 @@ async fn poll_once(
             if bytes.is_empty() {
                 continue;
             }
+            received = true;
 
             if is_archive {
                 tar_buffer.extend_from_slice(&bytes);
@@ -350,24 +390,18 @@ async fn poll_once(
                     let _ = tx.send(data);
                 }
             } else {
-                let s = String::from_utf8_lossy(&bytes);
-                for line in s.lines() {
-                    let trimmed = line.trim();
-                    if !trimmed.is_empty() {
-                        let _ = tx.send(trimmed.to_string());
-                    }
+                for line in drain_complete_lines(&mut line_buffer, &bytes) {
+                    let _ = tx.send(line);
                 }
             }
         }
+
+        if let Some(trailing) = flush_trailing_json_line(&mut line_buffer) {
+            let _ = tx.send(trailing);
+        }
     }
 
-    let is_oneshot = url.contains("/logs")
-        || (url.contains("/exec/") && url.contains("/start"))
-        || url.contains("/archive");
-
-    if !is_oneshot {
-        tokio::time::sleep(Duration::from_secs(1)).await;
-    }
+    received
 }
 
 fn parse_tar_header_block(header: &[u8]) -> (String, String, u64, i64) {
@@ -505,4 +539,39 @@ pub fn parse_docker_log_frames(bytes: &[u8]) -> Vec<(String, String)> {
     }
 
     frames
+}
+
+/// Appends incoming stream bytes to `line_buffer` and returns all complete `\n`-delimited lines.
+fn drain_complete_lines(line_buffer: &mut Vec<u8>, chunk: &[u8]) -> Vec<String> {
+    line_buffer.extend_from_slice(chunk);
+    let mut lines = Vec::new();
+
+    while let Some(pos) = line_buffer.iter().position(|&b| b == b'\n') {
+        let raw_line: Vec<u8> = line_buffer.drain(..=pos).collect();
+        let line = String::from_utf8_lossy(&raw_line);
+        let trimmed = line.trim();
+        if !trimmed.is_empty() {
+            lines.push(trimmed.to_string());
+        }
+    }
+
+    lines
+}
+
+/// Emits a trailing unterminated buffer at EOF only if it forms a complete JSON payload.
+fn flush_trailing_json_line(line_buffer: &mut Vec<u8>) -> Option<String> {
+    if line_buffer.is_empty() {
+        return None;
+    }
+
+    let raw = std::mem::take(line_buffer);
+    let line = String::from_utf8_lossy(&raw);
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    serde_json::from_str::<serde_json::Value>(trimmed)
+        .ok()
+        .map(|_| trimmed.to_string())
 }

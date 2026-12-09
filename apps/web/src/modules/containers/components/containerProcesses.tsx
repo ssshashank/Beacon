@@ -2,6 +2,7 @@ import { createMemo, For, Loading, Show } from "solid-js";
 import { getAllProcessRunningInContainerQuery } from "../queries";
 import { CPUIcons } from "../../../global/components/_icons/cpu";
 import { SectionCard } from "../../../global/components/_common/card";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 
 export default function ContainerProcesses(props: any) {
   const { params } = props;
@@ -15,9 +16,7 @@ export default function ContainerProcesses(props: any) {
           title="Processes"
           bodyClass="pt-0">
           <Loading
-            fallback={
-              <p class="text-sm text-gray-500 py-4 text-center">Loading processes...</p>
-            }>
+            fallback={<BeaconLoader size={36} label="Loading processes..." />}>
             <Show
               when={processes().length > 0}
               fallback={

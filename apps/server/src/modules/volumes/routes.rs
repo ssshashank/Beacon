@@ -1,5 +1,5 @@
 use crate::{
-    global::dto::ResponseBody,
+    global::{dto::ResponseBody, utils::host_selector::HostSelector},
     modules::volumes::{constant::VolumeRoutesName, controller::VolumeController, dto::Volume},
 };
 use axum::{
@@ -25,21 +25,24 @@ pub fn routes(controller: Arc<VolumeController>) -> Router {
 }
 
 async fn get_all_volumes(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<VolumeController>>,
 ) -> Json<ResponseBody<Vec<Volume>>> {
-    controller.get_all_volumes().await
+    controller.get_all_volumes(host_id.as_deref()).await
 }
 
 async fn inspect_volume(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<VolumeController>>,
     Path(name): Path<String>,
 ) -> Json<Value> {
-    controller.inspect_volume(&name).await
+    controller.inspect_volume(host_id.as_deref(), &name).await
 }
 
 async fn delete_volume(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<VolumeController>>,
     Path(name): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.delete_volume(&name).await
+    controller.delete_volume(host_id.as_deref(), &name).await
 }

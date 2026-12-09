@@ -5,6 +5,7 @@ import { ChevronDownIcon } from "../../../global/components/_icons/chevronDown";
 import { FolderIcon } from "../../../global/components/_icons/folder";
 import { FileIcon } from "../../../global/components/_icons/file";
 import { SectionCard } from "../../../global/components/_common/card";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 import { Spinner } from "../../../global/components/_common/spinner";
 import { CopyIcon } from "../../../global/components/_icons/copy";
 import { EyeIcon } from "../../../global/components/_icons/eye";
@@ -773,9 +774,7 @@ export default function ContainerFiles(props: any) {
           }>
           <Show
             when={!isLoading()}
-            fallback={
-              <p class="text-sm text-gray-500 py-4 text-center">Loading files...</p>
-            }>
+            fallback={<BeaconLoader size={36} label="Loading files..." />}>
             <Show
               when={files().length > 0}
               fallback={

@@ -42,6 +42,71 @@ pub fn get_container_labels(labels: &Value) -> HashMap<String, String> {
     container_labels
 }
 
+fn list_health_mapper(status_str: Option<&str>) -> Value {
+    let lower = status_str.unwrap_or("").to_lowercase();
+    let health_status = if lower.contains("(healthy)") {
+        Some("healthy")
+    } else if lower.contains("(unhealthy)") {
+        Some("unhealthy")
+    } else if lower.contains("(health: starting)") || lower.contains("(starting)") {
+        Some("starting")
+    } else {
+        None
+    };
+
+    match health_status {
+        Some(status) => json!({
+            "status": status,
+            "failing_streak": 0,
+            "logs": []
+        }),
+        None => Value::Null,
+    }
+}
+
+fn inspect_health_mapper(health_val: Option<&Value>) -> Value {
+    let Some(health) = health_val.filter(|v| !v.is_null()) else {
+        return Value::Null;
+    };
+    let Some(status) = health
+        .get("Status")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("none"))
+    else {
+        return Value::Null;
+    };
+
+    let failing_streak = health
+        .get("FailingStreak")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let logs: Vec<Value> = health
+        .get("Log")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .rev()
+                .take(5)
+                .map(|entry| {
+                    json!({
+                        "start": entry.get("Start").and_then(Value::as_str).unwrap_or(""),
+                        "end": entry.get("End").and_then(Value::as_str).unwrap_or(""),
+                        "exit_code": entry.get("ExitCode").and_then(Value::as_i64).unwrap_or(0),
+                        "output": entry.get("Output").and_then(Value::as_str).unwrap_or("").trim(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    json!({
+        "status": status.to_lowercase(),
+        "failing_streak": failing_streak,
+        "logs": logs,
+    })
+}
+
 pub fn list_container_mapper(json: &Value) -> Value {
     let image_res = image_mapper(json);
 
@@ -95,6 +160,7 @@ pub fn list_container_mapper(json: &Value) -> Value {
         "names": json["Names"][0],
         "up_status": json["Status"],
         "status": json["State"],
+        "health": list_health_mapper(json.get("Status").and_then(Value::as_str)),
         "labels": (&json["Labels"]),
         "created_at": json["Created"],
         "ports": ports,
@@ -201,6 +267,7 @@ pub fn inspect_container_mapper(json: &Value) -> Value {
         "names": json["Name"],
         "up_status": json["State"]["StartedAt"],
         "status": json["State"]["Status"],
+        "health": inspect_health_mapper(json.get("State").and_then(|s| s.get("Health"))),
         "labels": (&json["Config"]["Labels"]),
         "created_at": json["Created"],
         "ports": ports,

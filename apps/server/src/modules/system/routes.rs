@@ -1,5 +1,5 @@
 use crate::{
-    global::dto::ResponseBody,
+    global::{dto::ResponseBody, utils::host_selector::HostSelector},
     modules::system::{constant::SystemRoutesName, controller::SystemController},
 };
 use axum::{Json, Router, extract::State, routing::get};
@@ -19,23 +19,29 @@ pub fn routes(controller: Arc<SystemController>) -> Router {
 }
 
 async fn get_system_df(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<SystemController>>,
 ) -> Json<ResponseBody<Value>> {
-    controller.get_system_df().await
+    controller.get_system_df(host_id.as_deref()).await
 }
 
 async fn get_system_info(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<SystemController>>,
 ) -> Json<ResponseBody<Value>> {
-    controller.get_system_info().await
+    controller.get_system_info(host_id.as_deref()).await
 }
 
 async fn get_system_version(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<SystemController>>,
 ) -> Json<ResponseBody<Value>> {
-    controller.get_system_version().await
+    controller.get_system_version(host_id.as_deref()).await
 }
 
-async fn ping(State(controller): State<Arc<SystemController>>) -> Json<ResponseBody<String>> {
-    controller.ping().await
+async fn ping(
+    HostSelector(host_id): HostSelector,
+    State(controller): State<Arc<SystemController>>,
+) -> Json<ResponseBody<String>> {
+    controller.ping(host_id.as_deref()).await
 }

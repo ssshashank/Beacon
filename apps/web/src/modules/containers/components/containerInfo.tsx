@@ -7,6 +7,7 @@ import { PortsIcon } from "../../../global/components/_icons/ports";
 import { EjectIcon } from "../../../global/components/_icons/eject";
 import { SectionCard } from "../../../global/components/_common/card";
 import Copyable from "../../../global/components/_common/copyable";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 
 function ContainerAbout(props: any) {
   const aboutRows = [
@@ -55,6 +56,28 @@ function ContainerAbout(props: any) {
           </span>
           <StatusLabel status={props.container()?.status} />
         </div>
+        <Show when={props.container()?.health?.status}>
+          {(healthStatus) => (
+            <div class='flex items-center justify-between gap-4 py-1 min-w-0'>
+              <span class='text-gray-400 shrink-0'>
+                Health:
+              </span>
+              <span
+                class={
+                  healthStatus() === "healthy"
+                    ? "text-emerald-400 capitalize"
+                    : healthStatus() === "unhealthy"
+                      ? "text-red-400 capitalize"
+                      : "text-amber-400 capitalize"
+                }>
+                {healthStatus()}
+                {(props.container()?.health?.failing_streak ?? 0) > 0
+                  ? ` (${props.container()?.health?.failing_streak} failed)`
+                  : ""}
+              </span>
+            </div>
+          )}
+        </Show>
         <div class='flex items-center justify-between gap-4 py-1 min-w-0'>
           <span class='text-gray-400 shrink-0'>
             Started At:
@@ -216,39 +239,67 @@ function ContainerMount(props: any) {
   );
 }
 
+function ContainerHealthChecks(props: any) {
+  const logs = createMemo(() => props.container()?.health?.logs ?? []);
+
+  return (
+    <SectionCard icon={<InfoIcons size={14} color="#22c55e" />} title="Health Check Logs">
+      <Show
+        when={logs().length > 0}
+        fallback={<p class="text-neutral-500 py-2 text-center">No health check runs recorded yet</p>}>
+        <div class="flex flex-col gap-2">
+          <For each={logs()}>
+            {(entry: any) => (
+              <div class="rounded bg-[#151619] border border-neutral-800 px-2.5 py-2 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span
+                    class={
+                      entry.exit_code === 0
+                        ? "text-emerald-400 font-mono"
+                        : "text-red-400 font-mono"
+                    }>
+                    exit {entry.exit_code}
+                  </span>
+                  <span class="text-neutral-500 font-mono truncate">
+                    {entry.end
+                      ? new Date(entry.end).toLocaleString("en-IN", {
+                          dateStyle: "short",
+                          timeStyle: "medium",
+                        })
+                      : "-"}
+                  </span>
+                </div>
+                <Show when={entry.output}>
+                  <pre class="text-[11px] font-mono text-neutral-300 whitespace-pre-wrap break-all max-h-24 overflow-y-auto">
+                    {entry.output}
+                  </pre>
+                </Show>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+    </SectionCard>
+  );
+}
+
 export default function ContainerInfo(props: any) {
   return (
     <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto overflow-x-hidden min-w-0">
       <div class='p-1 grid grid-cols-[minmax(0,1fr)] gap-2 items-start w-full min-w-0'>
-        <Loading
-          fallback={
-            <h1>
-              About Loading...
-            </h1>
-          }>
+        <Loading fallback={<BeaconLoader size={28} label="Loading about..." />}>
           <ContainerAbout container={props.container} />
         </Loading>
-        <Loading
-          fallback={
-            <h1>
-              Port forward Loading...
-            </h1>
-          }>
+        <Show when={props.container()?.health}>
+          <ContainerHealthChecks container={props.container} />
+        </Show>
+        <Loading fallback={<BeaconLoader size={28} label="Loading ports..." />}>
           <ContainerPortForward container={props.container} />
         </Loading>
-        <Loading
-          fallback={
-            <h1>
-              Mount Loading...
-            </h1>
-          }>
+        <Loading fallback={<BeaconLoader size={28} label="Loading mounts..." />}>
           <ContainerMount container={props.container} />
         </Loading>
-        <Loading
-          fallback={
-            <h1>Labels loading...
-            </h1>
-          }>
+        <Loading fallback={<BeaconLoader size={28} label="Loading labels..." />}>
           <ContainerLabels container={props.container} />
         </Loading>
       </div>

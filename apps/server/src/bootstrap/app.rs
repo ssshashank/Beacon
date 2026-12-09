@@ -1,8 +1,9 @@
 use crate::bootstrap::{modules, routes};
-use crate::client::docker;
 use crate::config::app::AppConfig;
+use crate::config::host_registry::HostRegistry;
 use crate::global::config::CORS_ORIGIN_ALLOWED_ENDPOINT;
 use crate::global::event_bus::EventBus;
+use crate::global::utils::host_selector::HOST_HEADER;
 use axum::Router;
 use axum::http::{HeaderValue, Method, header};
 use tokio::sync::broadcast;
@@ -10,12 +11,14 @@ use tokio_util::sync::CancellationToken;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 // Wires config + modules + routes together
-pub fn build_app() -> (Router, CancellationToken) {
+pub async fn build_app() -> (Router, CancellationToken) {
     let (tx, _) = broadcast::channel(1000);
     let shutdown = CancellationToken::new();
+    let host_registry = HostRegistry::init().await;
+    host_registry.spawn_health_monitor(shutdown.clone());
 
     let app = AppConfig {
-        client: docker::build_docker_client(),
+        host_registry: host_registry.clone(),
         event_tx: tx,
         shutdown: shutdown.clone(),
         event_bus: EventBus::new(),
@@ -42,10 +45,14 @@ pub fn build_app() -> (Router, CancellationToken) {
             Method::DELETE,
             Method::PATCH,
         ])
-        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::AUTHORIZATION,
+            HOST_HEADER.clone(),
+        ])
         .allow_credentials(true);
 
-    let app_router = routes::build_routes(&modules)
+    let app_router = routes::build_routes(&modules, host_registry)
         .layer(cors)
         .layer(axum::middleware::from_fn(log_requests));
 

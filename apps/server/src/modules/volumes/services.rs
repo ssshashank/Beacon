@@ -1,9 +1,6 @@
 use crate::{
     config::app::AppConfig,
-    global::{
-        config::{DOCKER_API_VERSION, HOST},
-        docker::DockerEndpoints,
-    },
+    global::docker::DockerEndpoints,
     modules::{
         system::services::SystemService,
         volumes::{dto::Volume, mapper::volume_mapper},
@@ -25,9 +22,9 @@ impl VolumeService {
         }
     }
 
-    pub async fn get_all_volumes(&self) -> Result<Vec<Volume>, Box<dyn Error>> {
+    pub async fn get_all_volumes(&self, host_id: Option<&str>) -> Result<Vec<Volume>, Box<dyn Error>> {
         // Use dedicated SystemService to get complete UsageData (RefCount and Size)
-        if let Ok(df_json) = self.system_service.get_system_df().await {
+        if let Ok(df_json) = self.system_service.get_system_df(host_id).await {
             if let Some(volumes_array) = df_json.get("Volumes").and_then(Value::as_array) {
                 let volumes: Vec<Volume> = volumes_array
                     .iter()
@@ -41,13 +38,9 @@ impl VolumeService {
         }
 
         // Fallback to standard /volumes endpoint
-        let url = format!(
-            "http://{}/{}{}",
-            *HOST,
-            *DOCKER_API_VERSION,
-            DockerEndpoints::LIST_VOLUMES
-        );
-        let res = self.app_config.client.get(url).send().await?;
+        let host = self.app_config.host_registry.resolve(host_id)?;
+        let url = host.url(DockerEndpoints::LIST_VOLUMES);
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
 
         let volumes_array = json
@@ -66,15 +59,20 @@ impl VolumeService {
         Ok(volumes)
     }
 
-    pub async fn inspect_volume(&self, name: &str) -> Result<Value, Box<dyn Error>> {
+    pub async fn inspect_volume(
+        &self,
+        host_id: Option<&str>,
+        name: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::INSPECT_A_VOLUME.replace("{name}", name);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.get(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.get(url).send().await?;
         let mut json: Value = res.json().await?;
 
         // Enrich with UsageData from SystemService if missing
         if json.get("UsageData").is_none() || json["UsageData"].is_null() {
-            if let Ok(df_json) = self.system_service.get_system_df().await {
+            if let Ok(df_json) = self.system_service.get_system_df(host_id).await {
                 if let Some(vols) = df_json.get("Volumes").and_then(Value::as_array) {
                     for v in vols {
                         if v.get("Name").and_then(Value::as_str) == Some(name) {
@@ -93,10 +91,15 @@ impl VolumeService {
         Ok(json)
     }
 
-    pub async fn delete_volume(&self, name: &str) -> Result<(), Box<dyn Error>> {
+    pub async fn delete_volume(
+        &self,
+        host_id: Option<&str>,
+        name: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::DELETE_A_VOLUME.replace("{name}", name);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.delete(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.delete(url).send().await?;
         if !res.status().is_success() {
             let err_text = res.text().await.unwrap_or_default();
             return Err(format!("Docker delete volume failed: {err_text}").into());
