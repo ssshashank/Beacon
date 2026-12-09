@@ -15,8 +15,8 @@ impl SystemController {
         }
     }
 
-    pub async fn get_system_df(&self) -> Json<ResponseBody<Value>> {
-        match self.service.get_system_df().await {
+    pub async fn get_system_df(&self, host_id: Option<&str>) -> Json<ResponseBody<Value>> {
+        match self.service.get_system_df(host_id).await {
             Ok(json) => Json(ResponseBody::success(StatusCode::OK, json)),
             Err(e) => {
                 eprintln!("Error getting system df: {e}");
@@ -29,8 +29,8 @@ impl SystemController {
         }
     }
 
-    pub async fn get_system_info(&self) -> Json<ResponseBody<Value>> {
-        match self.service.get_system_info().await {
+    pub async fn get_system_info(&self, host_id: Option<&str>) -> Json<ResponseBody<Value>> {
+        match self.service.get_system_info(host_id).await {
             Ok(json) => Json(ResponseBody::success(StatusCode::OK, json)),
             Err(e) => {
                 eprintln!("Error getting system info: {e}");
@@ -43,8 +43,8 @@ impl SystemController {
         }
     }
 
-    pub async fn get_system_version(&self) -> Json<ResponseBody<Value>> {
-        match self.service.get_system_version().await {
+    pub async fn get_system_version(&self, host_id: Option<&str>) -> Json<ResponseBody<Value>> {
+        match self.service.get_system_version(host_id).await {
             Ok(json) => Json(ResponseBody::success(StatusCode::OK, json)),
             Err(e) => {
                 eprintln!("Error getting system version: {e}");
@@ -57,8 +57,8 @@ impl SystemController {
         }
     }
 
-    pub async fn ping(&self) -> Json<ResponseBody<String>> {
-        match self.service.ping().await {
+    pub async fn ping(&self, host_id: Option<&str>) -> Json<ResponseBody<String>> {
+        match self.service.ping(host_id).await {
             Ok(res) => Json(ResponseBody::success(StatusCode::OK, res)),
             Err(e) => {
                 eprintln!("Error pinging Docker: {e}");

@@ -17,8 +17,11 @@ impl NetworkController {
         }
     }
 
-    pub async fn get_all_networks(&self) -> Json<ResponseBody<Vec<Network>>> {
-        match self.service.get_all_networks().await {
+    pub async fn get_all_networks(
+        &self,
+        host_id: Option<&str>,
+    ) -> Json<ResponseBody<Vec<Network>>> {
+        match self.service.get_all_networks(host_id).await {
             Ok(networks) => Json(ResponseBody::success(StatusCode::OK, networks)),
             Err(e) => {
                 eprintln!("Error getting networks: {e}");
@@ -31,8 +34,8 @@ impl NetworkController {
         }
     }
 
-    pub async fn inspect_network(&self, id: &str) -> Json<Value> {
-        match self.service.inspect_network(id).await {
+    pub async fn inspect_network(&self, host_id: Option<&str>, id: &str) -> Json<Value> {
+        match self.service.inspect_network(host_id, id).await {
             Ok(json) => Json(json),
             Err(e) => {
                 eprintln!("Error inspecting network {id}: {e}");
@@ -41,8 +44,12 @@ impl NetworkController {
         }
     }
 
-    pub async fn delete_network(&self, id: &str) -> Json<ResponseBody<Value>> {
-        match self.service.delete_network(id).await {
+    pub async fn delete_network(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Json<ResponseBody<Value>> {
+        match self.service.delete_network(host_id, id).await {
             Ok(_) => Json(ResponseBody::success(
                 StatusCode::OK,
                 serde_json::json!({ "id": id, "status": "deleted" }),

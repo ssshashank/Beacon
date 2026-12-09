@@ -133,6 +133,68 @@ impl ContainerMountInfo {
     }
 }
 
+#[derive(Debug, Serialize, Clone)]
+pub struct ContainerHealthLog {
+    pub start: String,
+    pub end: String,
+    pub exit_code: i64,
+    pub output: String,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct ContainerHealth {
+    pub status: String,
+    pub failing_streak: i64,
+    pub logs: Vec<ContainerHealthLog>,
+}
+
+impl ContainerHealth {
+    pub fn from_json(val: &Value) -> Option<Self> {
+        let status = val
+            .get("status")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("none"))?
+            .to_lowercase();
+        let failing_streak = val
+            .get("failing_streak")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let logs = val
+            .get("logs")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .map(|entry| ContainerHealthLog {
+                        start: entry
+                            .get("start")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        end: entry
+                            .get("end")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        exit_code: entry.get("exit_code").and_then(Value::as_i64).unwrap_or(0),
+                        output: entry
+                            .get("output")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        Some(ContainerHealth {
+            status,
+            failing_streak,
+            logs,
+        })
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct Container {
     pub id: String,
@@ -144,6 +206,7 @@ pub struct Container {
     pub tty: bool,
     pub up_status: String,
     pub status: types::ContainerStatus,
+    pub health: Option<ContainerHealth>,
     pub volume: Option<String>,
     pub label: HashMap<String, String>,
     pub command: String,
@@ -181,6 +244,8 @@ impl Container {
             Vec::new()
         };
 
+        let health = json.get("health").and_then(ContainerHealth::from_json);
+
         return Container {
             id: json["id"].as_str().unwrap_or("").to_string(),
             host_id: json["host_id"].as_str().map(String::from),
@@ -192,6 +257,7 @@ impl Container {
             tty: json["tty"].as_bool().unwrap_or(true),
             up_status: json["up_status"].as_str().unwrap_or("").to_string(),
             status: map_container_status(&json["status"]),
+            health,
             volume: json["volume"].as_str().map(String::from),
             label: get_container_labels(&json["labels"]),
             created_at: Utc
@@ -221,6 +287,7 @@ impl Container {
             "tty": self.tty,
             "up_status": self.up_status,
             "status": self.status,
+            "health": self.health,
             "volume": self.volume,
             "label": self.label,
             "commad": self.command,

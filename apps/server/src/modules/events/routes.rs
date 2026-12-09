@@ -1,3 +1,4 @@
+use crate::global::utils::host_selector::HostSelector;
 use crate::modules::events::{constant::EventRoutesName, controller::EventController};
 use axum::{
     Router,
@@ -14,7 +15,8 @@ pub fn routes(controller: Arc<EventController>) -> Router {
 }
 
 async fn stream_events(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<EventController>>,
 ) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>> {
-    controller.stream_events().await
+    controller.stream_events(host_id.as_deref()).await
 }

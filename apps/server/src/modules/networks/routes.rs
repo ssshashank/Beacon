@@ -1,5 +1,5 @@
 use crate::{
-    global::dto::ResponseBody,
+    global::{dto::ResponseBody, utils::host_selector::HostSelector},
     modules::networks::{constant::NetworkRoutesName, controller::NetworkController, dto::Network},
 };
 use axum::{
@@ -25,21 +25,24 @@ pub fn routes(controller: Arc<NetworkController>) -> Router {
 }
 
 async fn get_all_networks(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<NetworkController>>,
 ) -> Json<ResponseBody<Vec<Network>>> {
-    controller.get_all_networks().await
+    controller.get_all_networks(host_id.as_deref()).await
 }
 
 async fn inspect_network(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<NetworkController>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
-    controller.inspect_network(&id).await
+    controller.inspect_network(host_id.as_deref(), &id).await
 }
 
 async fn delete_network(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<NetworkController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.delete_network(&id).await
+    controller.delete_network(host_id.as_deref(), &id).await
 }

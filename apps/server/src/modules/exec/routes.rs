@@ -1,5 +1,5 @@
 use crate::{
-    global::dto::ResponseBody,
+    global::{dto::ResponseBody, utils::host_selector::HostSelector},
     modules::exec::{constant::ExecRoutesName, controller::ExecController},
 };
 use axum::{
@@ -30,23 +30,28 @@ pub fn routes(controller: Arc<ExecController>) -> Router {
 }
 
 async fn inspect_an_exec_by_id(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ExecController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.inspect_an_exec(&id).await
+    controller.inspect_an_exec(host_id.as_deref(), &id).await
 }
 
 async fn create_an_exec_by_container_id(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ExecController>>,
     Path(id): Path<String>,
     Json(payload): Json<Value>,
 ) -> Json<ResponseBody<Value>> {
-    controller.create_an_exec(&id, &payload).await
+    controller
+        .create_an_exec(host_id.as_deref(), &id, &payload)
+        .await
 }
 
 async fn start_an_exec_by_exec_id(
+    HostSelector(host_id): HostSelector,
     Path(id): Path<String>,
     State(controller): State<Arc<ExecController>>,
 ) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>> {
-    controller.start_an_exec(&id).await
+    controller.start_an_exec(host_id.as_deref(), &id).await
 }

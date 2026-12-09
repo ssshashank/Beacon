@@ -16,8 +16,13 @@ impl ExecController {
         Self { service }
     }
 
-    pub async fn create_an_exec(&self, id: &str, payload: &Value) -> Json<ResponseBody<Value>> {
-        match self.service.create_an_exec(id, payload).await {
+    pub async fn create_an_exec(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+        payload: &Value,
+    ) -> Json<ResponseBody<Value>> {
+        match self.service.create_an_exec(host_id, id, payload).await {
             Ok(val) => Json(ResponseBody::success(StatusCode::OK, val)),
             Err(e) => {
                 eprintln!("Error talking to Docker socket: {e}");
@@ -32,13 +37,18 @@ impl ExecController {
 
     pub async fn start_an_exec(
         &self,
+        host_id: Option<&str>,
         id: &str,
     ) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>> + use<>> {
-        Sse::new(self.service.start_an_exec(id).await)
+        Sse::new(self.service.start_an_exec(host_id, id).await)
     }
 
-    pub async fn inspect_an_exec(&self, id: &str) -> Json<ResponseBody<Value>> {
-        match self.service.inspect_an_exec(id).await {
+    pub async fn inspect_an_exec(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Json<ResponseBody<Value>> {
+        match self.service.inspect_an_exec(host_id, id).await {
             Ok(val) => Json(ResponseBody::success(StatusCode::OK, val)),
             Err(e) => {
                 eprintln!("Error talking to Docker socket: {e}");

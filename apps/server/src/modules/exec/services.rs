@@ -1,9 +1,6 @@
 use crate::{
     config::app::AppConfig,
-    global::{
-        config::{DOCKER_API_VERSION, HOST},
-        docker::DockerEndpoints,
-    },
+    global::docker::DockerEndpoints,
     modules::exec::utils::parse_ls_line,
 };
 use axum::response::sse::Event;
@@ -13,7 +10,6 @@ use std::convert::Infallible;
 use std::error::Error;
 use tokio_stream::wrappers::BroadcastStream;
 
-// Type alias
 pub type FutureImpl = BoxStream<'static, Result<Event, Infallible>>;
 
 fn transform_exec_log(raw: &str) -> Option<Event> {
@@ -42,27 +38,37 @@ impl ExecService {
         Self { app_config }
     }
 
-    pub async fn create_an_exec(&self, id: &str, payload: &Value) -> Result<Value, Box<dyn Error>> {
-        // format the docker api endpoints
+    pub async fn create_an_exec(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+        payload: &Value,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::CREATE_AN_EXEC.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self
-            .app_config
-            .client
-            .post(url)
-            .json(payload)
-            .send()
-            .await?;
+        let url = host.url(&endpoint);
+        let res = host.client.post(url).json(payload).send().await?;
 
         let json: Value = res.json().await?;
         Ok(json)
     }
 
-    // Stream exec output directly (mapped to ExecDTO)
-    pub async fn start_an_exec(&self, id: &str) -> FutureImpl {
+    pub async fn start_an_exec(&self, host_id: Option<&str>, id: &str) -> FutureImpl {
+        let host = match self.app_config.host_registry.resolve(host_id) {
+            Ok(h) => h,
+            Err(err) => {
+                return futures_util::stream::once(async move {
+                    Ok(Event::default()
+                        .event("error")
+                        .data(serde_json::json!({ "error": err }).to_string()))
+                })
+                .boxed();
+            }
+        };
+
         let endpoint = DockerEndpoints::START_AN_EXEC.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let topic = format!("exec:stream:{id}");
+        let url = host.url(&endpoint);
+        let topic = format!("exec:{}:stream:{id}", host.config.id);
 
         let payload = json!({
             "Detach": false,
@@ -71,7 +77,7 @@ impl ExecService {
 
         let (rx, past_logs) = self.app_config.event_bus.subscribe_or_spawn_post(
             &topic,
-            self.app_config.client.clone(),
+            host.stream_client.clone(),
             self.app_config.shutdown.clone(),
             url,
             payload,
@@ -91,11 +97,15 @@ impl ExecService {
         past_stream.chain(live_stream).boxed()
     }
 
-    pub async fn inspect_an_exec(&self, id: &str) -> Result<Value, Box<dyn Error>> {
-        // format the docker api endpoints
+    pub async fn inspect_an_exec(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::INSPECT_AN_EXEC.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.get(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         Ok(json)
     }
