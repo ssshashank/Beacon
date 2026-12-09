@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 import ContainerStream from "../stream";
 import { ContainerLogsDTO } from "../types";
 import { Button } from "../../../global/components/_common/button";
+import { parseAnsi, sanitizeLogText, stripAnsi, type AnsiSegment } from "../utils/ansi";
 
 export type LogTimestampMode = "local" | "actual";
 
@@ -11,6 +12,7 @@ interface ParsedLogLine {
   stream: string;
   rawTimestamp: string;
   message: string;
+  segments: AnsiSegment[];
   level: LogLevel;
 }
 
@@ -44,12 +46,13 @@ export function formatLogTimestamp(isoStr: string, mode: LogTimestampMode = "loc
 }
 
 function getLogLevel(message: string, stream: string): LogLevel {
-  const lower = message.toLowerCase();
+  const lower = stripAnsi(message).toLowerCase();
   if (
     stream === "stderr" ||
     lower.includes("[error]") ||
     lower.includes(" error ") ||
     lower.includes(" err ") ||
+    lower.startsWith("err ") ||
     lower.includes("fatal") ||
     lower.includes("panic") ||
     lower.startsWith("error:")
@@ -61,6 +64,8 @@ function getLogLevel(message: string, stream: string): LogLevel {
     lower.includes("[warn]") ||
     lower.includes(" warning ") ||
     lower.includes(" warn ") ||
+    lower.includes(" wrn ") ||
+    lower.startsWith("wrn ") ||
     lower.startsWith("warn:") ||
     lower.startsWith("warning:")
   ) {
@@ -69,31 +74,34 @@ function getLogLevel(message: string, stream: string): LogLevel {
   if (lower.includes("[notice]") || lower.includes(" notice ")) {
     return "notice";
   }
-  if (lower.includes("[info]") || lower.includes(" info ")) {
+  if (lower.includes("[info]") || lower.includes(" info ") || lower.includes(" inf ") || lower.startsWith("inf ")) {
     return "info";
   }
   return "default";
 }
 
 export function parseLogLine(raw: string, stream: string): ParsedLogLine {
+  const sanitized = sanitizeLogText(raw);
   // Docker logs RFC3339 timestamp: e.g. 2026-11-20T07:49:29.212140000Z
-  const rfcMatch = raw.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)\s+(.*)$/);
+  const rfcMatch = sanitized.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)\s+(.*)$/);
   let rawTimestamp = "";
-  let message = raw;
+  let message = sanitized;
 
   if (rfcMatch) {
     rawTimestamp = rfcMatch[1];
     message = rfcMatch[2];
   } else {
-    // If the message itself starts with an ISO/app timestamp
-    const logDateMatch = raw.match(/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)/);
+    // If the message itself starts with an ISO/app timestamp (even when wrapped in ANSI codes)
+    const plain = stripAnsi(sanitized);
+    const logDateMatch = plain.match(/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)/);
     if (logDateMatch) {
       rawTimestamp = logDateMatch[1];
     }
   }
 
   const level = getLogLevel(message, stream);
-  return { stream, rawTimestamp, message, level };
+  const segments = parseAnsi(message);
+  return { stream, rawTimestamp, message, segments, level };
 }
 
 function getBarColor(level: LogLevel): string {
@@ -245,8 +253,10 @@ export default function ContainerLogs(props: { params?: { id?: string }; timesta
                 />
 
                 {/* Right Column: Log Message */}
-                <div class={`break-all whitespace-pre-wrap flex-1 text-sm ${getTextColor(parsed.level)}`}>
-                  {parsed.message}
+                <div class={["break-all whitespace-pre-wrap flex-1 text-sm", getTextColor(parsed.level)]}>
+                  <For each={parsed.segments}>
+                    {(segment) => <span style={segment.style}>{segment.text}</span>}
+                  </For>
                 </div>
               </div>
             );
