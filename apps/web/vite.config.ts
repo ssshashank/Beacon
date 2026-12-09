@@ -32,21 +32,6 @@ export default defineConfig({
     target: 'esnext',
     // Keep images as asset files instead of inlining them into the JS bundle.
     assetsInlineLimit: 0,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes("node_modules/@formisch/") || id.includes("node_modules/valibot/")) {
-            return "vendor-forms";
-          }
-          if (id.includes("node_modules/prismjs/")) {
-            return "vendor-prism";
-          }
-          if (id.includes("node_modules/axios/")) {
-            return "vendor-http";
-          }
-        },
-      },
-    },
   },
   resolve: {
     alias: {

@@ -10,7 +10,7 @@ const BANNER: &str = r#"
  |____/|_____/_/   \_\____\___/|_| \_|
 
   Lightweight Docker Observability Platform
-  v0.2.0 • Single Container Architecture
+  v0.3.0 • Single Container Architecture
 "#;
 
 // Binds and starts the HTTP server
