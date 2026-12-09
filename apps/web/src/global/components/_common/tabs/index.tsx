@@ -64,16 +64,20 @@ const TabsList = (props: TabsListProps) => {
     const tab = tabs.find((t) => t.value === active);
     if (!tab?.el || !listEl) return;
 
-    const listRect = listEl.getBoundingClientRect();
-    const tabRect = tab.el.getBoundingClientRect();
+    const isOffsetRelative = tab.el.offsetParent === listEl;
+    const rawTop = isOffsetRelative
+      ? tab.el.offsetTop
+      : tab.el.getBoundingClientRect().top - listEl.getBoundingClientRect().top + listEl.scrollTop;
+    const rawHeight = isOffsetRelative ? tab.el.offsetHeight : tab.el.getBoundingClientRect().height;
 
     if (orientation === "vertical") {
-      const top = tabRect.top - listRect.top + listEl.scrollTop;
-      setSliderStyle(`top: ${top}px; height: ${tabRect.height}px; left: 0; right: 0;`);
+      setSliderStyle(`top: ${rawTop}px; height: ${rawHeight}px; left: 0; right: 0;`);
     } else {
-      const left = tabRect.left - listRect.left + listEl.scrollLeft;
-      const top = tabRect.top - listRect.top + listEl.scrollTop;
-      setSliderStyle(`left: ${left}px; width: ${tabRect.width}px; top: ${top}px; height: ${tabRect.height}px;`);
+      const rawLeft = isOffsetRelative
+        ? tab.el.offsetLeft
+        : tab.el.getBoundingClientRect().left - listEl.getBoundingClientRect().left + listEl.scrollLeft;
+      const rawWidth = isOffsetRelative ? tab.el.offsetWidth : tab.el.getBoundingClientRect().width;
+      setSliderStyle(`left: ${rawLeft}px; width: ${rawWidth}px; top: ${rawTop}px; height: ${rawHeight}px;`);
     }
   };
 

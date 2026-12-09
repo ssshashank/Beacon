@@ -5,6 +5,7 @@ import { StatusDot } from "../../../global/components/_common/statusDot";
 import { Button } from "../../../global/components/_common/button";
 import { Copyable } from "../../../global/components/_common/copyable";
 import { NotFoundState } from "../../../global/components/_common/emptyState";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 import { VolumeIcon } from "../../../global/components/_icons/volume";
 import { TrashIcon } from "../../../global/components/_icons/trash";
 import { inspectVolumeByNameQuery, listVolumesQuery } from "../../../modules/volumes/queries";
@@ -87,18 +88,19 @@ export default function VolumeByNameScreen() {
   };
 
   return (
-    <Show
-      when={inspectVolume()}
-      fallback={
-        <NotFoundState
-          icon={<VolumeIcon size={44} color="#525252" />}
-          title="Volume Not Found"
-          message="The requested volume does not exist or may have been deleted."
-          actionLabel="Back to Volumes"
-          actionTo="/volumes"
-        />
-      }>
-      <main class="w-full h-full p-2 flex flex-col min-w-0">
+    <Loading fallback={<BeaconLoader fullHeight label="Loading volume..." />}>
+      <Show
+        when={inspectVolume()}
+        fallback={
+          <NotFoundState
+            icon={<VolumeIcon size={44} color="#525252" />}
+            title="Volume Not Found"
+            message="The requested volume does not exist or may have been deleted."
+            actionLabel="Back to Volumes"
+            actionTo="/volumes"
+          />
+        }>
+        <main class="w-full h-full p-2 flex flex-col min-w-0">
       {/* Header exactly like container/[id].tsx and images/[id].tsx */}
       <div class="border-b-[0.03px] border-neutral-700 pb-2 shrink-0 min-w-0">
         <div>
@@ -161,12 +163,7 @@ export default function VolumeByNameScreen() {
 
             <div class="mt-2 w-full rounded-md flex-1 min-h-0 min-w-0">
               <TabsContent value="info" class="h-full overflow-y-auto overflow-x-hidden min-w-0">
-                <Loading
-                  fallback={
-                    <div class="h-full flex items-center justify-center text-gray-500">
-                      Loading...
-                    </div>
-                  }>
+                <Loading fallback={<BeaconLoader fullHeight label="Loading volume info..." />}>
                   <LazyVolumeInfo
                     inspect={inspectVolume}
                     initialVolume={fallback()}
@@ -184,6 +181,7 @@ export default function VolumeByNameScreen() {
         </div>
       </div>
       </main>
-    </Show>
+      </Show>
+    </Loading>
   );
 }

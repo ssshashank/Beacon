@@ -1,5 +1,5 @@
 use crate::{
-    global::dto::ResponseBody,
+    global::{dto::ResponseBody, utils::host_selector::HostSelector},
     modules::containers::{
         constant::ContainerRoutesName,
         controller::ContainerController,
@@ -66,88 +66,110 @@ pub fn routes(controller: Arc<ContainerController>) -> Router {
 }
 
 async fn get_all_containers(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
 ) -> Json<ResponseBody<Vec<Container>>> {
-    controller.get_all_containers().await
+    controller.get_all_containers(host_id.as_deref()).await
 }
 
 async fn inspect_container(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Container>> {
-    controller.inspect_container(&id).await
+    controller.inspect_container(host_id.as_deref(), &id).await
 }
 
 async fn get_all_process_running_in_container_by_id(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Vec<Process>>> {
-    controller.get_all_process_running_in_container(&id).await
+    controller
+        .get_all_process_running_in_container(host_id.as_deref(), &id)
+        .await
 }
 
 async fn get_changes_on_container_file_system_by_id(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
     controller
-        .get_changes_on_container_file_system_by_id(&id)
+        .get_changes_on_container_file_system_by_id(host_id.as_deref(), &id)
         .await
 }
 
 async fn export_container_by_id(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
-    controller.export_container_by_id(&id).await
+    controller
+        .export_container_by_id(host_id.as_deref(), &id)
+        .await
 }
 
 async fn stream_container_logs_event(
+    HostSelector(host_id): HostSelector,
     Path(id): Path<String>,
     State(controller): State<Arc<ContainerController>>,
 ) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>> {
-    controller.stream_container_logs_by_id(&id).await
+    controller
+        .stream_container_logs_by_id(host_id.as_deref(), &id)
+        .await
 }
 
 async fn stream_container_resource_usage_events(
+    HostSelector(host_id): HostSelector,
     Path(id): Path<String>,
     State(controller): State<Arc<ContainerController>>,
 ) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>> {
-    controller.stream_container_resource_usage(&id).await
+    controller
+        .stream_container_resource_usage(host_id.as_deref(), &id)
+        .await
 }
 
 async fn stream_archive_of_a_file_system_event(
+    HostSelector(host_id): HostSelector,
     Path(id): Path<String>,
     Query(params): Query<std::collections::HashMap<String, String>>,
     State(controller): State<Arc<ContainerController>>,
 ) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>> {
     let path = params.get("path").cloned();
-    controller.stream_archive_of_a_file_system(&id, path).await
+    controller
+        .stream_archive_of_a_file_system(host_id.as_deref(), &id, path)
+        .await
 }
 
 async fn start_container(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.start_container(&id).await
+    controller.start_container(host_id.as_deref(), &id).await
 }
 
 async fn stop_container(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.stop_container(&id).await
+    controller.stop_container(host_id.as_deref(), &id).await
 }
 
 async fn restart_container(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.restart_container(&id).await
+    controller.restart_container(host_id.as_deref(), &id).await
 }
 
 async fn delete_container(
+    HostSelector(host_id): HostSelector,
     State(controller): State<Arc<ContainerController>>,
     Path(id): Path<String>,
 ) -> Json<ResponseBody<Value>> {
-    controller.delete_container(&id).await
+    controller.delete_container(host_id.as_deref(), &id).await
 }

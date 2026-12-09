@@ -18,6 +18,15 @@ pub static HOST: LazyLock<String> =
 pub static UNIX_SOCKET_PATH: LazyLock<String> =
     LazyLock::new(|| get_env("BEACON_DOCKER_SOCKET", "UNIX_SOCKET_PATH", "/var/run/docker.sock"));
 
+pub static HOSTS_FILE_PATH: LazyLock<String> =
+    LazyLock::new(|| get_env("BEACON_HOSTS_FILE", "HOSTS_FILE_PATH", ".runtime/hosts.json"));
+
+pub static HOSTS_KEY_ENV: LazyLock<String> =
+    LazyLock::new(|| get_env("BEACON_HOSTS_KEY", "HOSTS_KEY", ""));
+
+pub static HOSTS_KEY_FILE_PATH: LazyLock<String> =
+    LazyLock::new(|| get_env("BEACON_HOSTS_KEY_FILE", "HOSTS_KEY_FILE_PATH", ""));
+
 pub static CORS_ORIGIN_ALLOWED_ENDPOINT: LazyLock<String> =
     LazyLock::new(|| get_env("BEACON_CORS_ORIGIN", "CORS_ORIGIN_ALLOWED_ENDPOINT", ""));
 

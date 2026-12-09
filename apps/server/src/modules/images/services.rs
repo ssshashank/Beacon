@@ -1,9 +1,6 @@
 use crate::{
     config::app::AppConfig,
-    global::{
-        config::{DOCKER_API_VERSION, HOST},
-        docker::DockerEndpoints,
-    },
+    global::docker::DockerEndpoints,
     modules::images::{dto::Image, mapper::image_mapper},
 };
 use serde_json::Value;
@@ -18,24 +15,16 @@ impl ImageService {
         Self { app_config }
     }
 
-    // Get all images
-    pub async fn get_all_images(&self) -> Result<Vec<Image>, Box<dyn Error>> {
-        // format the docker api endpoints
-        let url = format!(
-            "http://{}/{}{}",
-            *HOST,
-            *DOCKER_API_VERSION,
-            DockerEndpoints::LIST_IMAGES
-        );
-        let res = self.app_config.client.get(url).send().await?;
+    pub async fn get_all_images(&self, host_id: Option<&str>) -> Result<Vec<Image>, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
+        let url = host.url(DockerEndpoints::LIST_IMAGES);
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
 
-        // check if json is array
         let json_as_array = json
             .as_array()
             .ok_or_else(|| "Expected Docker response to be an array")?;
 
-        // deserialize into images vector
         let images: Vec<Image> = json_as_array
             .iter()
             .map(|item| {
@@ -44,41 +33,57 @@ impl ImageService {
             })
             .collect();
 
-        // serialize the json array
         Ok(images)
     }
 
-    pub async fn inspect_image(&self, id: &str) -> Result<Value, Box<dyn Error>> {
-        // format the docker api endpoints
+    pub async fn inspect_image(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::INSPECT_AN_IMAGE.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.get(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         Ok(json)
     }
 
-    pub async fn get_image_attestation(&self, id: &str) -> Result<Value, Box<dyn Error>> {
-        // format the docker api endpoints
+    pub async fn get_image_attestation(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::GET_ATTESTATION_STATEMENT_OF_AN_IMAGE.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.get(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         Ok(json)
     }
 
-    pub async fn get_image_history(&self, id: &str) -> Result<Value, Box<dyn Error>> {
-        // format the docker api endpoints
+    pub async fn get_image_history(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::GET_HISTORY_OF_AN_IMAGE.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.get(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         Ok(json)
     }
 
-    pub async fn delete_image(&self, id: &str) -> Result<(), Box<dyn Error>> {
+    pub async fn delete_image(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::DELETE_AN_IMAGE.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.delete(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.delete(url).send().await?;
         if !res.status().is_success() {
             let err_text = res.text().await.unwrap_or_default();
             return Err(format!("Docker delete image failed: {err_text}").into());
@@ -86,10 +91,15 @@ impl ImageService {
         Ok(())
     }
 
-    pub async fn export_image(&self, id: &str) -> Result<Value, Box<dyn Error>> {
+    pub async fn export_image(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::EXPORT_AN_IMAGE.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.get(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.get(url).send().await?;
         if !res.status().is_success() {
             let err_text = res.text().await.unwrap_or_default();
             return Err(format!("Docker export image failed: {err_text}").into());

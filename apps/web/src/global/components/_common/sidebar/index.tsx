@@ -1,10 +1,11 @@
 import { useNavigate } from "@solidjs/router";
-import { Component, For, omit, Show } from "solid-js";
+import { Component, For, Loading, omit, Show } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { JSX } from "@solidjs/web/jsx-runtime";
 import { _CN } from "../../../utils/cn";
 import { createMediaQuery } from "../../../reactivity/createMediaQuery";
 import { Button, ButtonProps, ButtonSize, ButtonVariant } from "../button";
+import { SidebarPanelSkeleton } from "../skeleton";
 import Tooltip from "../tooltip";
 
 export interface SidebarNavItem {
@@ -70,6 +71,7 @@ export function Sidebar(props: SidebarProps) {
   const navigate = useNavigate();
   const isDesktop = createMediaQuery("(min-width: 768px)");
   const activeItem = () => props._navItems.find((item) => props.isActiveRoutes(item.navigateTo));
+  const activeDesktopItem = () => (isDesktop() ? activeItem() : undefined);
 
   return (
     <aside class="w-0 md:w-[400px] shrink-0 h-[calc(100vh-30px)] flex flex-col md:flex-row md:h-[calc(100vh-20px)]">
@@ -104,22 +106,26 @@ export function Sidebar(props: SidebarProps) {
               </For>
             </ul>
           </div>
-          <Show when={props.actions || props.footer}>
+          <Show when={props.actions}>
             <div class="flex flex-row md:flex-col items-center gap-1 md:mt-auto md:pt-2 md:border-t-[0.03px] md:border-neutral-800/80">
               {props.actions}
-              {props.footer}
             </div>
           </Show>
         </div>
-        <Show when={props.topActions}>
-          <div class="flex flex-row md:flex-col items-center gap-1">
+        <Show when={props.topActions || props.footer}>
+          <div class="hidden md:flex flex-col items-center gap-1">
             {props.topActions}
+            {props.footer}
           </div>
         </Show>
       </div>
       <div class="hidden md:block flex-1 h-full overflow-y-auto pb-16 md:pb-0">
-        <Show when={isDesktop() && activeItem()}>
-          {(item) => <Dynamic component={item().component} label={item().label ?? ""} />}
+        <Show when={activeDesktopItem()} keyed>
+          {(item) => (
+            <Loading fallback={<div class="p-3"><SidebarPanelSkeleton /></div>}>
+              <Dynamic component={item.component} label={item.label ?? ""} />
+            </Loading>
+          )}
         </Show>
       </div>
     </aside>

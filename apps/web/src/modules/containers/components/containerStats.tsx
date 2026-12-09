@@ -7,6 +7,7 @@ import { NetworkStats } from "./networkStats";
 import { DiskIOStats } from "./diskIOStats";
 import { PIdStats } from "./pidStats";
 import ContainerStream from "../stream";
+import { BeaconLoader } from "../../../global/components/_common/loader";
 
 export default function ContainerStats(props: any) {
   const [stats, setStats] = createSignal<StatPoint[]>([]);
@@ -127,19 +128,19 @@ export default function ContainerStats(props: any) {
   return (
     <div class="rounded-md bg-[#0A0A0B] h-full overflow-y-auto">
       <div class="p-1 grid grid-cols-1 gap-2 items-start w-full min-w-0">
-        <Loading fallback={<h1>CPU Stats loading...</h1>}>
+        <Loading fallback={<BeaconLoader size={28} label="Loading CPU stats..." />}>
           <CPUStats stats={stats()} cpuCores={cpuCores()} />
         </Loading>
-        <Loading fallback={<h1>Memory Stats loading...</h1>}>
+        <Loading fallback={<BeaconLoader size={28} label="Loading memory stats..." />}>
           <MemoryStats stats={stats()} />
         </Loading>
-        <Loading fallback={<h1>PID Stats loading...</h1>}>
+        <Loading fallback={<BeaconLoader size={28} label="Loading PID stats..." />}>
           <PIdStats stats={stats()} />
         </Loading>
-        <Loading fallback={<h1>Network Stats loading...</h1>}>
+        <Loading fallback={<BeaconLoader size={28} label="Loading network stats..." />}>
           <NetworkStats stats={stats()} />
         </Loading>
-        <Loading fallback={<h1>DiskIO Stats loading...</h1>}>
+        <Loading fallback={<BeaconLoader size={28} label="Loading disk I/O stats..." />}>
           <DiskIOStats stats={stats()} />
         </Loading>
       </div>

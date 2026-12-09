@@ -17,8 +17,8 @@ impl ImageController {
         }
     }
 
-    pub async fn get_all_images(&self) -> Json<ResponseBody<Vec<Image>>> {
-        match self.service.get_all_images().await {
+    pub async fn get_all_images(&self, host_id: Option<&str>) -> Json<ResponseBody<Vec<Image>>> {
+        match self.service.get_all_images(host_id).await {
             Ok(json) => Json(ResponseBody::success(StatusCode::OK, json)),
             Err(_) => Json(ResponseBody::error(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -28,8 +28,8 @@ impl ImageController {
         }
     }
 
-    pub async fn inspect_image(&self, id: &str) -> Json<Value> {
-        match self.service.inspect_image(id).await {
+    pub async fn inspect_image(&self, host_id: Option<&str>, id: &str) -> Json<Value> {
+        match self.service.inspect_image(host_id, id).await {
             Ok(json) => Json(json),
             Err(e) => {
                 eprintln!("Error talking to Docker socket: {e}");
@@ -38,8 +38,8 @@ impl ImageController {
         }
     }
 
-    pub async fn get_image_attestation(&self, id: &str) -> Json<Value> {
-        match self.service.get_image_attestation(id).await {
+    pub async fn get_image_attestation(&self, host_id: Option<&str>, id: &str) -> Json<Value> {
+        match self.service.get_image_attestation(host_id, id).await {
             Ok(json) => Json(json),
             Err(e) => {
                 eprintln!("Error talking to Docker socket: {e}");
@@ -48,8 +48,8 @@ impl ImageController {
         }
     }
 
-    pub async fn get_image_history(&self, id: &str) -> Json<Value> {
-        match self.service.get_image_history(id).await {
+    pub async fn get_image_history(&self, host_id: Option<&str>, id: &str) -> Json<Value> {
+        match self.service.get_image_history(host_id, id).await {
             Ok(json) => Json(json),
             Err(e) => {
                 eprintln!("Error talking to Docker socket: {e}");
@@ -58,8 +58,12 @@ impl ImageController {
         }
     }
 
-    pub async fn delete_image(&self, id: &str) -> Json<ResponseBody<Value>> {
-        match self.service.delete_image(id).await {
+    pub async fn delete_image(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Json<ResponseBody<Value>> {
+        match self.service.delete_image(host_id, id).await {
             Ok(_) => Json(ResponseBody::success(
                 StatusCode::OK,
                 serde_json::json!({ "id": id, "status": "deleted" }),
@@ -75,8 +79,12 @@ impl ImageController {
         }
     }
 
-    pub async fn export_image(&self, id: &str) -> Json<ResponseBody<Value>> {
-        match self.service.export_image(id).await {
+    pub async fn export_image(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Json<ResponseBody<Value>> {
+        match self.service.export_image(host_id, id).await {
             Ok(val) => Json(ResponseBody::success(StatusCode::OK, val)),
             Err(e) => {
                 eprintln!("Error exporting image {id}: {e}");

@@ -10,7 +10,6 @@ import { StatusDot } from "../../../global/components/_common/statusDot";
 import { ContainerStatus } from "../../containers/constant";
 import type { NetworkDTO } from "../types";
 import { formatTimeAgoString } from "../mapper";
-import allContainersSvg from "~/assets/_svgs/allContainers.svg";
 import { isSidebarRouteActive, redirectIfViewingDeletedResource } from "../../../global/utils/route";
 import { listContainersQuery } from "../../containers/queries";
 import {
@@ -19,10 +18,10 @@ import {
   SidebarListItem,
   SidebarActionButton,
 } from "../../../global/components/_common/sidebarPanel";
+import { SidebarPanelSkeleton } from "../../../global/components/_common/skeleton";
 
 function NetworkList(props: {
   networks: NetworkDTO[];
-  emptyIcon: string;
   emptyMessage: string;
   loadingNetworkIds: Record<string, boolean>;
   onDelete: (e: MouseEvent, id: string, name: string) => void;
@@ -39,7 +38,7 @@ function NetworkList(props: {
   return (
     <Show
       when={props.networks.length > 0}
-      fallback={<SidebarEmptyState icon={props.emptyIcon} message={props.emptyMessage} />}>
+      fallback={<SidebarEmptyState message={props.emptyMessage} />}>
       <ul class="mt-2 rounded-md bg-[#151619]">
         <For each={props.networks}>
           {(net, index) => {
@@ -202,10 +201,9 @@ export default function NetworksSidebarPanel(props: any) {
           title={props.label ?? "Networks"}
           badge={networks().length > 0 ? `${inUsedNetworks().length} in use` : undefined}
         />
-        <Loading>
+        <Loading fallback={<SidebarPanelSkeleton />}>
           <NetworkList
             networks={networks()}
-            emptyIcon={allContainersSvg}
             emptyMessage="No networks found"
             loadingNetworkIds={loadingNetworkIds()}
             onDelete={handleDelete}

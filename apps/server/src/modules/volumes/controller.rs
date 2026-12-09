@@ -17,8 +17,8 @@ impl VolumeController {
         }
     }
 
-    pub async fn get_all_volumes(&self) -> Json<ResponseBody<Vec<Volume>>> {
-        match self.service.get_all_volumes().await {
+    pub async fn get_all_volumes(&self, host_id: Option<&str>) -> Json<ResponseBody<Vec<Volume>>> {
+        match self.service.get_all_volumes(host_id).await {
             Ok(volumes) => Json(ResponseBody::success(StatusCode::OK, volumes)),
             Err(e) => {
                 eprintln!("Error getting volumes: {e}");
@@ -31,8 +31,8 @@ impl VolumeController {
         }
     }
 
-    pub async fn inspect_volume(&self, name: &str) -> Json<Value> {
-        match self.service.inspect_volume(name).await {
+    pub async fn inspect_volume(&self, host_id: Option<&str>, name: &str) -> Json<Value> {
+        match self.service.inspect_volume(host_id, name).await {
             Ok(json) => Json(json),
             Err(e) => {
                 eprintln!("Error inspecting volume {name}: {e}");
@@ -41,8 +41,12 @@ impl VolumeController {
         }
     }
 
-    pub async fn delete_volume(&self, name: &str) -> Json<ResponseBody<Value>> {
-        match self.service.delete_volume(name).await {
+    pub async fn delete_volume(
+        &self,
+        host_id: Option<&str>,
+        name: &str,
+    ) -> Json<ResponseBody<Value>> {
+        match self.service.delete_volume(host_id, name).await {
             Ok(_) => Json(ResponseBody::success(
                 StatusCode::OK,
                 serde_json::json!({ "name": name, "status": "deleted" }),

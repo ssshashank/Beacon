@@ -1,9 +1,6 @@
 use crate::{
     config::app::AppConfig,
-    global::{
-        config::{DOCKER_API_VERSION, HOST},
-        docker::DockerEndpoints,
-    },
+    global::docker::DockerEndpoints,
     modules::containers::{
         dto::{Container, Process},
         mapper::{container_process_mapper, inspect_container_mapper, list_container_mapper},
@@ -17,7 +14,6 @@ use std::convert::Infallible;
 use std::error::Error;
 use tokio_stream::wrappers::BroadcastStream;
 
-// Type alias
 type FutureImpl = BoxStream<'static, Result<Event, Infallible>>;
 
 fn transform_archive_event(raw: &str) -> Option<Event> {
@@ -33,6 +29,15 @@ fn transform_archive_event(raw: &str) -> Option<Event> {
     Some(Event::default().data(raw.to_string()))
 }
 
+fn error_sse_stream(err: String) -> FutureImpl {
+    futures_util::stream::once(async move {
+        Ok(Event::default()
+            .event("error")
+            .data(serde_json::json!({ "error": err }).to_string()))
+    })
+    .boxed()
+}
+
 pub struct ContainerService {
     app_config: AppConfig,
 }
@@ -42,25 +47,20 @@ impl ContainerService {
         Self { app_config }
     }
 
-    // Get all containers service
-    pub async fn get_all_containers(&self) -> Result<Vec<Container>, Box<dyn Error>> {
-        // format the docker api endpoints
-        let url = format!(
-            "http://{}/{}{}",
-            *HOST,
-            *DOCKER_API_VERSION,
-            DockerEndpoints::LIST_CONTAINERS
-        );
+    pub async fn get_all_containers(
+        &self,
+        host_id: Option<&str>,
+    ) -> Result<Vec<Container>, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
+        let url = host.url(DockerEndpoints::LIST_CONTAINERS);
 
-        let res = self.app_config.client.get(url).send().await?;
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
 
-        // check if json is array
         let json_as_array = json
             .as_array()
             .ok_or_else(|| "Expected Docker response to be an array")?;
 
-        // deserialize into container vector
         let containers: Vec<Container> = json_as_array
             .iter()
             .map(|item| {
@@ -69,35 +69,39 @@ impl ContainerService {
             })
             .collect();
 
-        // serialize the json array
         Ok(containers)
     }
 
-    // Inspect a container service
-    pub async fn inspect_container(&self, id: &str) -> Result<Container, Box<dyn Error>> {
-        // format the docker api endpoints
+    pub async fn inspect_container(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Container, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::INSPECT_A_CONTAINER.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
+        let url = host.url(&endpoint);
 
-        let res = self.app_config.client.get(url).send().await?;
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         let _ = json
             .as_object()
             .ok_or_else(|| "Expected docker response must be in an object")?;
 
-        // map the container data
         let mapped_response = inspect_container_mapper(&json);
         let container: Container = Container::from_json(&mapped_response);
         Ok(container)
     }
 
-    // List all container processes
-    pub async fn list_containers_process(&self, id: &str) -> Result<Vec<Process>, Box<dyn Error>> {
-        // format the docker api endpoints
+    pub async fn list_containers_process(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Vec<Process>, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::LIST_PROCESS_RUNNING_IN_A_CONTAINER.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
+        let url = host.url(&endpoint);
 
-        let res = self.app_config.client.get(url).send().await?;
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         let json_as_array = json["Processes"]
             .as_array()
@@ -124,16 +128,19 @@ impl ContainerService {
         Ok(process_list)
     }
 
-    // Get container logs
-    pub async fn stream_container_logs(&self, id: &str) -> FutureImpl {
-        // format the docker api endpoints
+    pub async fn stream_container_logs(&self, host_id: Option<&str>, id: &str) -> FutureImpl {
+        let host = match self.app_config.host_registry.resolve(host_id) {
+            Ok(h) => h,
+            Err(err) => return error_sse_stream(err),
+        };
+
         let endpoint = DockerEndpoints::GET_CONTAINER_LOGS.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let topic = format!("containers:logs:{id}");
+        let url = host.url(&endpoint);
+        let topic = format!("containers:{}:logs:{id}", host.config.id);
 
         let (rx, past_logs) = self.app_config.event_bus.subscribe_or_spawn(
             &topic,
-            self.app_config.client.clone(),
+            host.stream_client.clone(),
             self.app_config.shutdown.clone(),
             url,
         );
@@ -150,23 +157,26 @@ impl ContainerService {
         past_stream.chain(live_stream).boxed()
     }
 
-    // Stream file system archive with 512-byte tar header parsing (works on distroless & scratch containers)
     pub async fn stream_archive_of_a_file_system(
         &self,
+        host_id: Option<&str>,
         id: &str,
         path: Option<&str>,
     ) -> FutureImpl {
+        let host = match self.app_config.host_registry.resolve(host_id) {
+            Ok(h) => h,
+            Err(err) => return error_sse_stream(err),
+        };
+
         let req_path = path.unwrap_or("/").trim();
         let safe_path = if req_path.is_empty() { "/" } else { req_path };
-        let url = format!(
-            "http://{}/{}/containers/{id}/archive?path={safe_path}",
-            *HOST, *DOCKER_API_VERSION
-        );
-        let topic = format!("containers:archive:{id}:{safe_path}");
+        let endpoint = format!("/containers/{id}/archive?path={safe_path}");
+        let url = host.url(&endpoint);
+        let topic = format!("containers:{}:archive:{id}:{safe_path}", host.config.id);
 
         let (rx, past_logs) = self.app_config.event_bus.subscribe_or_spawn(
             &topic,
-            self.app_config.client.clone(),
+            host.stream_client.clone(),
             self.app_config.shutdown.clone(),
             url,
         );
@@ -187,13 +197,14 @@ impl ContainerService {
 
     pub async fn get_changes_on_container_file_system(
         &self,
+        host_id: Option<&str>,
         id: &str,
     ) -> Result<Value, Box<dyn Error>> {
-        // format the docker api endpoints
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::GET_CHANGES_ON_CONTAINER_FILE_SYSYTEM.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
+        let url = host.url(&endpoint);
 
-        let res = self.app_config.client.get(url).send().await?;
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         let _ = json["Processes"]
             .as_array()
@@ -202,11 +213,16 @@ impl ContainerService {
         Ok(json)
     }
 
-    pub async fn export_a_container(&self, id: &str) -> Result<Value, Box<dyn Error>> {
+    pub async fn export_a_container(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::EXPORT_A_CONTAINER.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
+        let url = host.url(&endpoint);
 
-        let res = self.app_config.client.get(url).send().await?;
+        let res = host.client.get(url).send().await?;
         let json: Value = res.json().await?;
         let _ = json["Processes"]
             .as_array()
@@ -215,15 +231,22 @@ impl ContainerService {
         Ok(json)
     }
 
-    // Stream container resource usage
-    pub async fn stream_container_resource_usage(&self, id: &str) -> FutureImpl {
-        // format the docker api endpoints
+    pub async fn stream_container_resource_usage(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> FutureImpl {
+        let host = match self.app_config.host_registry.resolve(host_id) {
+            Ok(h) => h,
+            Err(err) => return error_sse_stream(err),
+        };
+
         let endpoint = DockerEndpoints::GET_CONTAINERS_RESOURSE_USAGE_STATS.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let topic = format!("containers:stats:{id}");
+        let url = host.url(&endpoint);
+        let topic = format!("containers:{}:stats:{id}", host.config.id);
         let (rx, _) = self.app_config.event_bus.subscribe_or_spawn(
             &topic,
-            self.app_config.client.clone(),
+            host.stream_client.clone(),
             self.app_config.shutdown.clone(),
             url,
         );
@@ -233,10 +256,15 @@ impl ContainerService {
             .boxed()
     }
 
-    pub async fn start_container(&self, id: &str) -> Result<(), Box<dyn Error>> {
+    pub async fn start_container(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::START_A_CONTAINER.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.post(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.post(url).send().await?;
         if !res.status().is_success() && res.status() != StatusCode::NOT_MODIFIED {
             let err_text = res.text().await.unwrap_or_default();
             return Err(format!("Docker start failed: {err_text}").into());
@@ -244,10 +272,15 @@ impl ContainerService {
         Ok(())
     }
 
-    pub async fn stop_container(&self, id: &str) -> Result<(), Box<dyn Error>> {
+    pub async fn stop_container(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::STOP_A_CONTAINER.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.post(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.post(url).send().await?;
         if !res.status().is_success() && res.status() != StatusCode::NOT_MODIFIED {
             let err_text = res.text().await.unwrap_or_default();
             return Err(format!("Docker stop failed: {err_text}").into());
@@ -255,10 +288,15 @@ impl ContainerService {
         Ok(())
     }
 
-    pub async fn restart_container(&self, id: &str) -> Result<(), Box<dyn Error>> {
+    pub async fn restart_container(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::RESTART_A_CONTAINER.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.post(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.post(url).send().await?;
         if !res.status().is_success() {
             let err_text = res.text().await.unwrap_or_default();
             return Err(format!("Docker restart failed: {err_text}").into());
@@ -266,10 +304,15 @@ impl ContainerService {
         Ok(())
     }
 
-    pub async fn delete_container(&self, id: &str) -> Result<(), Box<dyn Error>> {
+    pub async fn delete_container(
+        &self,
+        host_id: Option<&str>,
+        id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let host = self.app_config.host_registry.resolve(host_id)?;
         let endpoint = DockerEndpoints::DELETE_A_CONTAINER.replace("{id}", id);
-        let url = format!("http://{}/{}{}", *HOST, *DOCKER_API_VERSION, endpoint);
-        let res = self.app_config.client.delete(url).send().await?;
+        let url = host.url(&endpoint);
+        let res = host.client.delete(url).send().await?;
         if !res.status().is_success() {
             let err_text = res.text().await.unwrap_or_default();
             return Err(format!("Docker delete failed: {err_text}").into());
