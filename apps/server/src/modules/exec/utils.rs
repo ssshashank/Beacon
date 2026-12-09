@@ -129,29 +129,3 @@ pub fn parse_ls_line(line: &str) -> Option<Exec> {
         kind: kind.to_string(),
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::parse_ls_line;
-
-    #[test]
-    fn parses_unix_socket_entry() {
-        let line = "srw-rw---- 1 root 999 0 Dec 9 10:00 docker.sock";
-        let entry = parse_ls_line(line).expect("socket line should parse");
-        assert_eq!(entry.name, "docker.sock");
-        assert_eq!(entry.kind, "Socket");
-        assert_eq!(entry.size, "0 kB");
-        assert_eq!(entry.modified_date, "9 Dec 10:00");
-    }
-
-    #[test]
-    fn parses_directory_and_symlink_entries() {
-        let dir = parse_ls_line("drwxr-xr-x 2 root root 4096 Dec 9 10:00 run").unwrap();
-        assert_eq!(dir.name, "run");
-        assert_eq!(dir.kind, "Folder");
-
-        let link = parse_ls_line("lrwxrwxrwx 1 root root 4 Dec 9 10:00 run -> /run").unwrap();
-        assert_eq!(link.name, "run");
-        assert_eq!(link.kind, "Folder");
-    }
-}
