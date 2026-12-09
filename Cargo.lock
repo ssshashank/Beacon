@@ -121,11 +121,12 @@ name = "beacon"
 version = "0.2.0"
 dependencies = [
  "axum",
+ "base64",
  "chrono",
  "futures-util",
- "os",
  "papaya",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "tokio",
@@ -861,12 +862,6 @@ name = "openssl-probe"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c87def4c32ab89d880effc9e097653c8da5d6ef28e6b539d313baaacfbafcbe"
-
-[[package]]
-name = "os"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9ffda62bb984a82b17675005290ffa19b76fb74c3774cb8bed86bccb628ca911"
 
 [[package]]
 name = "papaya"
