@@ -263,6 +263,7 @@ async fn poll_once(
         let mut tar_buffer = Vec::new();
         let mut line_buffer = Vec::new();
         let mut tar_seen = std::collections::HashSet::new();
+        let mut tar_root: Option<String> = None;
         let target_dir = if is_archive {
             let raw_path = url
                 .split("path=")
@@ -292,7 +293,8 @@ async fn poll_once(
                         continue;
                     }
 
-                    let (raw_name, kind, size, mtime) = parse_tar_header_block(&tar_buffer[..512]);
+                    let (raw_name, kind, size, mtime, is_metadata) =
+                        parse_tar_header_block(&tar_buffer[..512]);
                     let content_bytes = ((size + 511) / 512) * 512;
                     let total_entry_bytes = 512 + content_bytes as usize;
 
@@ -300,32 +302,18 @@ async fn poll_once(
                         break;
                     }
 
-                    let clean_name = raw_name
-                        .trim_matches('/')
-                        .trim_start_matches("./")
-                        .to_string();
+                    if !is_metadata {
+                        let clean_name = raw_name
+                            .trim_matches('/')
+                            .trim_start_matches("./")
+                            .to_string();
 
-                    if !clean_name.is_empty()
-                        && clean_name != target_dir
-                        && clean_name != "."
-                        && clean_name != ".."
-                    {
-                        let rel_path = if target_dir.is_empty() {
-                            clean_name.as_str()
-                        } else if clean_name.starts_with(&target_dir) {
-                            let rest = &clean_name[target_dir.len()..];
-                            if rest.is_empty() {
-                                ""
-                            } else if rest.starts_with('/') {
-                                rest.trim_start_matches('/')
-                            } else {
-                                ""
-                            }
-                        } else {
-                            ""
-                        };
-
-                        if !rel_path.is_empty() {
+                        if let Some(rel_path) = resolve_tar_relative_path(
+                            &clean_name,
+                            &kind,
+                            &target_dir,
+                            &mut tar_root,
+                        ) {
                             let mut segments = rel_path.split('/');
                             if let Some(first_seg) = segments.next() {
                                 if !first_seg.is_empty()
@@ -404,7 +392,67 @@ async fn poll_once(
     received
 }
 
-fn parse_tar_header_block(header: &[u8]) -> (String, String, u64, i64) {
+/// Resolves a tar entry path relative to the requested `target_dir`.
+/// Docker `/archive?path=/a/b` roots tar entries at the basename (`b/...`) or resolved
+/// symlink target basename rather than the full `a/b` path.
+fn resolve_tar_relative_path<'a>(
+    clean_name: &'a str,
+    kind: &str,
+    target_dir: &str,
+    tar_root: &mut Option<String>,
+) -> Option<&'a str> {
+    if clean_name.is_empty() || clean_name == "." || clean_name == ".." {
+        return None;
+    }
+
+    if target_dir.is_empty() {
+        return Some(clean_name);
+    }
+
+    let target_basename = target_dir.rsplit('/').next().unwrap_or("");
+    if clean_name == target_dir
+        || (!target_basename.is_empty() && clean_name == target_basename && kind == "Folder")
+        || (tar_root.is_none() && !clean_name.contains('/') && kind == "Folder")
+    {
+        if tar_root.is_none() {
+            *tar_root = Some(clean_name.to_string());
+        }
+        return None;
+    }
+
+    if let Some(rest) = clean_name.strip_prefix(target_dir).and_then(|r| r.strip_prefix('/')) {
+        return (!rest.is_empty()).then_some(rest);
+    }
+
+    if let Some(root) = tar_root.as_deref() {
+        if let Some(rest) = clean_name.strip_prefix(root).and_then(|r| r.strip_prefix('/')) {
+            return (!rest.is_empty()).then_some(rest);
+        }
+    }
+
+    if !target_basename.is_empty() {
+        if let Some(rest) = clean_name
+            .strip_prefix(target_basename)
+            .and_then(|r| r.strip_prefix('/'))
+        {
+            if tar_root.is_none() {
+                *tar_root = Some(target_basename.to_string());
+            }
+            return (!rest.is_empty()).then_some(rest);
+        }
+    }
+
+    if tar_root.is_none() {
+        if let Some((first, rest)) = clean_name.split_once('/') {
+            *tar_root = Some(first.to_string());
+            return (!rest.is_empty()).then_some(rest);
+        }
+    }
+
+    None
+}
+
+fn parse_tar_header_block(header: &[u8]) -> (String, String, u64, i64, bool) {
     let name_end = header[0..100].iter().position(|&b| b == 0).unwrap_or(100);
     let name_part = String::from_utf8_lossy(&header[0..name_end])
         .trim_matches('\0')
@@ -427,6 +475,7 @@ fn parse_tar_header_block(header: &[u8]) -> (String, String, u64, i64) {
     };
 
     let typeflag = header[156];
+    let is_metadata = matches!(typeflag, b'x' | b'g' | b'L' | b'K');
     let kind = match typeflag {
         b'5' => "Folder".to_string(),
         b'2' => "Folder".to_string(),
@@ -459,7 +508,7 @@ fn parse_tar_header_block(header: &[u8]) -> (String, String, u64, i64) {
         .trim();
     let mtime = i64::from_str_radix(mtime_str, 8).unwrap_or(0);
 
-    (raw_name, kind, size, mtime)
+    (raw_name, kind, size, mtime, is_metadata)
 }
 
 fn format_tar_size(size: u64, is_dir: bool) -> String {

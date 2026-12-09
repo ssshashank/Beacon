@@ -71,6 +71,7 @@ pub fn parse_ls_line(line: &str) -> Option<Exec> {
     let kind = match first_char {
         'd' => "Folder",
         'l' => "Folder", // Or Link
+        's' => "Socket",
         '-' => "File",
         _ => "File",
     };

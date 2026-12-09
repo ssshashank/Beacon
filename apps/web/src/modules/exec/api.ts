@@ -7,14 +7,17 @@ const ExecAPI = {
   createAnExecByContainerID: async (
     id: string,
     path: string = "/",
-    cmd: string[] = ["ls", "-la", "--color=never", path]
-  ) =>
-    ApiFactory.post<HttpResponse>(`/exec/create/containers/${id}`, {
+    cmd?: string[]
+  ) => {
+    const dirPath = path.endsWith("/") ? path : `${path}/`;
+    const execCmd = cmd ?? ["ls", "-la", dirPath];
+    return ApiFactory.post<HttpResponse>(`/exec/create/containers/${id}`, {
       AttachStdout: true,
       AttachStderr: true,
       Tty: false,
-      Cmd: cmd,
-    }),
+      Cmd: execCmd,
+    });
+  },
   readFileByContainerID: async (id: string, path: string, maxBytes: number = 262144) =>
     ExecAPI.createAnExecByContainerID(id, path, [
       "sh",
